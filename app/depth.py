@@ -174,3 +174,68 @@ def handle(path,make_opener):
         result['calc']=calculate(x,y,lots[a],lots[b],size,mode,fa,fb)
     except ValueError as e:result['error']=str(e)
     return result
+
+# Prepared cumulative depth avoids scanning the same levels for each venue pair.
+from bisect import bisect_left
+
+class Curve:
+    def __init__(self,levels):
+        self.p=[];self.q=[D(0)];self.v=[D(0)]
+        for p,q in levels:
+            self.p.append(p)
+            self.q.append(self.q[-1]+q)
+            self.v.append(self.v[-1]+p*q)
+    def value(self,q):
+        if q==0:return D(0)
+        i=bisect_left(self.q,q)
+        need(i<len(self.q),'Недостаточная глубина')
+        return self.v[i-1]+(q-self.q[i-1])*self.p[i-1]
+    def quantity(self,budget):
+        i=bisect_left(self.v,budget)
+        need(i<len(self.v),'Мало заявок на покупку B')
+        return self.q[i-1]+(budget-self.v[i-1])/self.p[i-1]
+
+def curves(book):
+    return Curve(book['bids']),Curve(book['asks'])
+
+def assess(a,b,la,lb,fa,fb,goal,size,mode):
+    # A short, B long. Hold B fixed, scale A asks to the target best-price basis.
+    sa,ba=a;sb,bb=b
+    step=common(la.step,lb.step)
+    cap=min(la.maximum,lb.maximum,sa.q[-1],ba.q[-1],sb.q[-1],bb.q[-1])
+    n=int(cap//step)
+    need(n>0,'Недостаточная глубина')
+    qty=step*(size//step) if mode=='base' else step*(bb.quantity(size)//step)
+    need(qty>=max(step,la.minimum,lb.minimum),'Объём меньше минимума')
+    need(qty<=n*step,'Мало глубины или превышен лимит')
+    target=sb.p[0]*(1+goal/100)
+    scale=target/ba.p[0]
+    def exit_buy(value,q):
+        return q*target+(value-q*ba.p[0])*scale
+    def values(q):
+        return sa.value(q),bb.value(q),ba.value(q),sb.value(q)
+    def gain(q):
+        short,long,buy,sell=values(q)
+        cost=exit_buy(buy,q)
+        return short-long+sell-cost-((short+cost)*fa+(long+sell)*fb)/100
+    short,long,buy,sell=values(qty)
+    cost=exit_buy(buy,qty)
+    need(min(short,buy,cost)>=la.notional and min(long,sell)>=lb.notional,'Номинал меньше минимума')
+    # Marginal proceeds decrease with depth. Only a prefix can have positive P&L.
+    lo,hi=0,n
+    if gain(step)>0:
+        while lo<hi:
+            mid=(lo+hi+1)//2
+            if gain(step*mid)>0:lo=mid
+            else:hi=mid-1
+    profitable=step*lo
+    if profitable and profitable<qty:
+        x,y,u,v=values(profitable)
+        if profitable<max(la.minimum,lb.minimum) or min(x,u,exit_buy(u,profitable))<la.notional or min(y,v)<lb.notional:profitable=D(0)
+    gross=short-long+sell-cost
+    fees=((short+cost)*fa+(long+sell)*fb)/100
+    slip=qty*(sa.p[0]-bb.p[0]+sb.p[0]-target)-gross
+    instant=short-long+sell-buy-((short+buy)*fa+(long+sell)*fb)/100
+    return dict(qty=qty,notional=long,entry=(short/long-1)*100,close=(buy/sell-1)*100,
+                net=gross-fees,pct=(gross-fees)*100/long,fees=fees,slip=max(D(0),slip),instant=instant,
+                cap=n*step,capCost=bb.value(n*step),profitable=profitable,profitableCost=bb.value(profitable))

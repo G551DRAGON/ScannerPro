@@ -92,3 +92,40 @@ class QuoteRelay(unittest.TestCase):
 
     def test_invalid_venue(self):
         with self.assertRaises(ValueError):live.quote_snapshot('/quotes/BTCUSDT/unknown')
+
+class Radar(unittest.TestCase):
+    path='/radar/BTCUSDT,ETHUSDT/usdt/100/0/binance:0.06,bitget:0.06'
+    def setUp(self):
+        import tempfile
+        from pathlib import Path
+        tmp=tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.db=Path(tmp.name)/'spread.db'
+        self.t=1800000000000
+        lot=Lot(D('.001'),D('.001'))
+        self.feeds={i:('WS',live.normalize(i,'USDT',lot,self.t,[[100,60]],[[101,10]]),lot) for i in ['binance','bitget']}
+        for p in (patch.object(live,'now',return_value=self.t),patch.object(live,'archive',live.History(self.db)),patch.object(live.hub,'read',return_value=self.feeds)):
+            p.start()
+            self.addCleanup(p.stop)
+    def test_history(self):
+        self.assertEqual(len(live.radar(self.path)['rows']),4)
+        live.archive=live.History(self.db)
+        live.radar(self.path)
+        path='/history/BTCUSDT/binance/bitget/USDT/usdt/100.00/1'
+        self.assertEqual(len(live.read_history(path)['points']),1)
+        self.assertFalse(live.read_history(path.replace('100.00','101'))['points'])
+    def test_time_and_quote(self):
+        b=self.feeds['bitget'][1]
+        for offset in (1600,6000):
+            b['ts']=self.t-offset
+            self.assertFalse(live.radar(self.path)['rows'])
+        b.update(ts=self.t,quote='USDC')
+        self.assertFalse(live.radar(self.path)['rows'])
+    def test_invalid(self):
+        for s in ['AAA,BBB,CCC,DDD','BTCUSDT,ETHUSDT,SOLUSDT,XRPUSDT','']:
+            with self.assertRaises(ValueError):live.radar(self.path.replace('BTCUSDT,ETHUSDT',s))
+    def test_history_unavailable(self):
+        with patch.object(live.archive,'record',side_effect=OSError):
+            x=live.radar(self.path)
+            self.assertTrue(x['historyError'])
+            self.assertEqual(len(x['rows']),4)

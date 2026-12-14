@@ -241,3 +241,101 @@ def quote_snapshot(path):
     need(re.fullmatch('[A-Z0-9]{1,28}USDT',s) and ids<=TICKERS.keys(),'Неверная подписка')
     rows=quotes.read(s,ids)
     return {i:q for i,(_,q,_) in rows.items() if q and -1000<=now()-q['ts']<5000}
+
+from depth import curves,assess
+from pathlib import Path
+import sqlite3,os,contextlib
+
+class History:
+    def __init__(self,path):
+        self.path=path
+        self.lock=threading.Lock()
+        self.seen={}
+        self.last_clean=0
+        self.ready=False
+    @contextlib.contextmanager
+    def open(self):
+        self.path.parent.mkdir(parents=True,exist_ok=True)
+        with contextlib.closing(sqlite3.connect(self.path,timeout=.5)) as db:
+            if not self.ready:
+                db.execute('PRAGMA journal_mode=WAL')
+                db.execute('CREATE TABLE IF NOT EXISTS samples (k TEXT, slot INTEGER, ts INTEGER, entry REAL, close REAL, qty TEXT, PRIMARY KEY(k,slot))')
+                db.execute('CREATE INDEX IF NOT EXISTS sample_time ON samples(ts)')
+                self.ready=True
+            with db:yield db
+    def record(self,rows,t):
+        with self.lock:
+            batch=[(k,ts//60000,ts,float(c['entry']),float(c['close']),str(c['qty'])) for k,ts,c in rows
+                   if self.seen.get(k,-1)<ts//60000 and -1000<=t-ts<=5000]
+            if not batch:return
+            with self.open() as db:
+                db.executemany('INSERT OR IGNORE INTO samples VALUES(?,?,?,?,?,?)',batch)
+                if t-self.last_clean>=3600000:
+                    db.execute('DELETE FROM samples WHERE ts<?',(t-7*86400000,))
+                    db.execute('DELETE FROM samples WHERE ts < (SELECT ts FROM samples ORDER BY ts DESC LIMIT 1 OFFSET 500000)')
+                    self.last_clean=t
+                    self.seen.clear()
+            for k,slot,*_ in batch:self.seen[k]=slot
+    def fetch(self,k,t,h):
+        with self.lock,self.open() as db:
+            return [dict(t=ts,entry=e,close=c,q=q) for ts,e,c,q in db.execute(
+                'SELECT ts,entry,close,qty FROM samples WHERE k=? AND ts BETWEEN ? AND ? ORDER BY ts',
+                (k,t-h*3600000,t+1000))]
+
+archive=History(Path(os.environ.get('LOCALAPPDATA') or Path.home())/'ScannerPro'/'spreads.sqlite3')
+def history_key(s,a,b,unit,mode,size):
+    return '|'.join((s,a,b,unit,mode,str(dec(size).normalize())))
+def read_history(path):
+    _,_,s,a,b,unit,mode,size,h=path.split('/')
+    need(a in IDS and b in IDS and unit in ('USDT','USD','USDC') and mode in ('base','usdt')
+         and re.fullmatch('[A-Z0-9]{1,28}USDT',s) and re.fullmatch(r'[0-9]{1,12}(?:\.[0-9]{1,12})?',size)
+         and h in ('1','12','24','168'),'Параметры истории')
+    return {'points':archive.fetch(history_key(s,a,b,unit,mode,size),now(),int(h))}
+
+def record_selected(path,result):
+    if not result.get('calc'):return
+    s,a,b,mode,size=path.split('/')[2:7]
+    x,y=result['books']
+    k=history_key(s,a,b,x.get('quote','USDT'),mode,size)
+    try:archive.record([(k,min(x['ts'],y['ts']),result['calc'])],now())
+    except (OSError,sqlite3.Error):result['historyError']=True
+
+def radar(path):
+    _,_,symbols,mode,amount,goal,venues=path.split('/')
+    symbols=list(dict.fromkeys(symbols.split(',')))
+    fees=dict(item.split(':') for item in venues.split(','))
+    need(1<=len(symbols)<=3 and 2<=len(fees)<=17 and len(symbols)*len(fees)<=18,'До 3 монет и 18 потоков одновременно')
+    need(all(re.fullmatch('[A-Z0-9]{1,28}USDT',s) for s in symbols) and set(fees)<=IDS.keys(),'Проверь тикер и площадки')
+    need(mode in ('usdt','base') and re.fullmatch(r'[0-9]{1,12}(?:\.[0-9]{1,12})?',amount) and dec(amount)>0,'Проверь размер позиции')
+    need(re.fullmatch(r'-?[0-9]{1,2}(?:\.[0-9]{1,6})?',goal) and abs(dec(goal))<=20,'Цель от −20 до +20%')
+    need(all(re.fullmatch(r'[0-9]{1,2}(?:\.[0-9]{1,8})?',v) and 0<=dec(v)<=5 for v in fees.values()),'Проверь комиссии')
+    fees={i:dec(v) for i,v in fees.items()}
+    snap={s:hub.read(s,fees) for s in symbols}
+    t=now()
+    out=dict(time=t,rows=[],feeds=[],excluded={})
+    records=[]
+    for s,venues in snap.items():
+        fresh={}
+        for i,(status,book,lot) in venues.items():
+            if book:
+                if -1000<=t-book['ts']<=5000:fresh[i]=(book,lot,curves(book))
+                else:status='Устарел'
+            out['feeds'].append(dict(s=s,id=i,status=status))
+        for a,(x,la,ca) in fresh.items():
+            for b,(y,lb,cb) in fresh.items():
+                if a==b:continue
+                try:
+                    verify(x,y,t)
+                    need(x['quote']==y['quote'],'Разные валюты')
+                    c=assess(ca,cb,la,lb,fees[a],fees[b],dec(goal),dec(amount),mode)
+                except ValueError as ex:
+                    msg=str(ex)
+                    out['excluded'][msg]=out['excluded'].get(msg,0)+1
+                    continue
+                ts=min(x['ts'],y['ts'])
+                key=history_key(s,a,b,x['quote'],mode,amount)
+                records.append((key,ts,c))
+                out['rows'].append(dict(s=s,a=a,b=b,unit=x['quote'],ts=ts,local=x.get('localTime') or y.get('localTime'),**c))
+    try:archive.record(records,t)
+    except (OSError,sqlite3.Error):out['historyError']=True
+    return out

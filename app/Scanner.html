@@ -490,7 +490,32 @@ body,.watch-btn,.ex-btn{transition:none}.watch-slot.empty .watch-btn{background:
 @container(max-width:980px){.obGrid{grid-template-columns:1fr 1fr}#obBooks{grid-template-columns:1fr}}
 @container(max-width:520px){.obTools{display:grid;grid-template-columns:1fr 1fr;gap:8px}.obTools label{min-width:0}.obTools input,.obTools select,.obTools #obSize{width:100%}.obGrid b{font-size:15px}.obGrid>div{padding:8px}.obBook{padding:8px}.obBook table{font-size:11px}.obBook td,.obBook th{padding:4px 2px}.obTools button{font-size:12px;padding:4px}}
 </style>
-</head>
+<style>#rdTools input{width:108px}#rdTools #rdAssets{width:180px;text-transform:uppercase}#rdAssets::placeholder{text-transform:none}
+.rdBand,#histBar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;font:12px/1.5 system-ui;color:var(--muted);margin:12px 0}
+#rdState{color:var(--text);font-size:13px}#rdTime{margin-left:auto}
+#rdScroll{overflow:auto;max-height:405px;border:1px solid var(--line);border-radius:11px}
+#rdTable{width:100%;font:13px system-ui;font-variant-numeric:tabular-nums;white-space:nowrap;border-collapse:separate;border-spacing:0;text-align:right}
+#rdTable th,#rdTable td{padding:9px 12px;border-bottom:1px solid var(--line);text-align:right}
+#rdTable th{font:600 12px system-ui;color:var(--muted);position:sticky;top:0;background:var(--card-2);z-index:2}
+#rdTable tr>:nth-child(-n+2){text-align:left}
+#rdTable td small{display:block;color:var(--muted);font-size:11px;margin-top:3px}
+#rdTable tbody tr{cursor:pointer}#rdTable tbody tr:hover,#rdTable tbody tr:focus{background:var(--card-2)}
+#rdTable td:first-child{position:sticky;left:0;background:var(--card);z-index:1}
+#rdTable button{background:none;color:var(--muted);border:0;cursor:pointer;font-size:17px;padding-right:8px}
+#rdTable button[aria-pressed=true]{color:#e8a340}
+#rdEmpty{text-align:center;padding:22px;font:13px system-ui;color:var(--muted)}
+#rdMore[hidden],#rdEmpty[hidden]{display:none}
+.rdDetails{font:13px/1.6 system-ui;border-top:1px solid var(--line);padding:9px 0;color:var(--muted)}
+.rdDetails summary{font-weight:600;cursor:pointer;color:var(--text)}
+#rdDiag{white-space:pre-line;margin-top:10px}
+#rdVenues{display:grid;grid-template-columns:repeat(auto-fit,minmax(192px,1fr));gap:7px}
+#rdVenues>div{display:flex;align-items:center;gap:6px;padding:7px;background:var(--card-2);border-radius:8px}
+#rdVenues label{flex:1;cursor:pointer;color:var(--text)}#rdVenues input[type=number]{width:70px;font-size:12px;padding:6px;border:1px solid var(--line);border-radius:6px;background:var(--card);color:var(--text)}
+#histBar button[aria-pressed=true]{color:var(--accent);border-color:var(--accent)}#histBar{gap:5px}
+#histStats{margin-left:auto}#obGraph{height:225px}
+#rdPick{border:1px solid var(--line);border-radius:9px;padding:10px;margin-bottom:12px;font:13px/1.6 system-ui;overflow-wrap:anywhere}
+@media(max-width:600px){#rdTable td,#rdTable th{padding:8px 6px;font-size:12px}#rdTable button{padding:2px}#rdTools #rdAssets{width:148px}#rdTime,#histStats{margin-left:0}}
+</style></head>
 <body>
 <aside id="skin" hidden aria-label="Внешний вид">
 <div class="bar"><h2>Внешний вид</h2><button class="uiBtn" id="closeSkin" aria-label="Закрыть">✕</button></div>
@@ -543,7 +568,7 @@ body,.watch-btn,.ex-btn{transition:none}.watch-slot.empty .watch-btn{background:
 <label>Биржа A<select id="selectA"></select></label><button class="uiBtn" id="swapQuick" title="Поменять биржи местами">⇄</button>
 <label>Биржа B<select id="selectB"></select></label>
 <div class="deskPct"><span title="По последним доступным ценам">A − B · Last</span><b id="pairNow">—</b></div>
-<button class="uiBtn" id="watchQuick">＋ Наблюдать</button><button class="uiBtn hot" id="obGo">VWAP</button><button class="uiBtn" id="chartQuick">График ↗︎</button>
+<button class="uiBtn" id="watchQuick">＋ Наблюдать</button><button class="uiBtn hot" id="rdGo">Поиск VWAP</button><button class="uiBtn" id="obGo">Стаканы</button><button class="uiBtn" id="chartQuick">График ↗︎</button>
 </div>
 <!-- WATCHLIST -->
 <div class="card watch-card" data-card="watchlist">
@@ -664,6 +689,37 @@ body,.watch-btn,.ex-btn{transition:none}.watch-slot.empty .watch-btn{background:
   </div>
 </div>
 
+<div class="card" data-card="radar">
+ <div class="card-head" data-collapse="radar"><h3 class="card-title"><span class="sectionNo"></span> Поиск по стаканам <span class="card-sub">Фьючерсы · VWAP</span></h3><button class="collapse-btn">▼</button></div>
+ <div class="card-body">
+  <div class="obTools" id="rdTools">
+   <label>До 3 тикеров<input id="rdAssets" maxlength="80" placeholder="Текущая монета" autocomplete="off"></label>
+   <label>Бюджет на B<input id="rdBudget" type="number" step="any" min="0" value="1000"></label>
+   <label>Цель выхода, %<input id="rdGoal" type="number" min="-20" max="20" step="0.05" value="0"></label>
+   <label>Результат<select id="rdView"><option value="all">Все варианты</option><option value="plus">Только в плюс</option><option value="star">Избранное</option></select></label>
+   <label>Сортировка<select id="rdSort"><option value="pct">По результату, %</option><option value="entry">По входу</option><option value="slip">Меньше потерь</option><option value="s">По тикеру</option></select></label>
+   <button id="rdToggle" class="uiBtn hot">Пауза</button>
+   <button id="rdCSV" class="uiBtn">CSV ↓</button>
+  </div>
+  <div class="rdBand"><b id="rdState" role="status">Подключение…</b><span id="rdTime"></span></div>
+  <div id="rdScroll">
+   <table id="rdTable"><thead><tr><th>Актив</th><th>Шорт A / Лонг B</th><th>Вход</th><th>Выход сейчас</th><th>Комиссии</th><th>Проскальз.</th><th>Лимит в плюс</th><th>При цели</th><th></th></tr></thead><tbody id="rdBody"></tbody></table>
+   <div id="rdEmpty">Ожидаю синхронные стаканы.</div>
+  </div>
+  <div class="rdBand" id="rdFoot"><button id="rdMore" class="uiBtn" hidden>Показать ещё</button><span>Суммы в валюте строки · ★ закрепляет направление · нажми строку для графика</span></div>
+  <details class="rdDetails"><summary>Площадки и комиссии тейкера <span id="rdCount"></span></summary>
+   <div class="rdBand"><button class="uiBtn" id="rdFilters">Как в фильтрах</button><button class="uiBtn" id="rdAll">Все 17</button><button class="uiBtn" id="rdClear">Снять выбор</button><span>Комиссия в % за сделку. 0,06% — пример.</span></div>
+   <div id="rdVenues"></div>
+  </details>
+  <details class="rdDetails"><summary>Качество данных и причины исключения</summary><div id="rdDiag"></div></details>
+  <details class="rdDetails"><summary>Как читать результат и лимиты</summary>
+   <p>Введи BTC ETH SOL через пробел или оставь поле пустым для текущего актива. Лимит — 18 сочетаний «монета × биржа» за один поиск. Выбор площадок для поиска независим от фильтров последних цен. В расчёт входят только синхронные контракты с одинаковой валютой котировки. Звёздочка у возраста означает локальное время получения.</p>
+   <p>Бюджет задаёт номинал покупки B в валюте строки. Количество округляется вниз до общего шага. Вход и выход сейчас показаны по VWAP. Цель выхода задаётся для лучших цен покупки A и продажи B. Модель сохраняет стакан B, а цены продажи в стакане A масштабирует до цели. Объёмы остаются прежними.</p>
+   <p>«При цели» — сценарный результат с четырьмя комиссиями и проскальзыванием, уже учтённым в VWAP. Процент считается от номинала покупки B. «Лимит в плюс» — наибольшая покупка B, для которой результат строго положительный в этом сценарии, в пределах полученной глубины. Это не оптимальный объём. Без фандинга, задержек и изменения ликвидности. Достижение цели и исполнение не гарантированы.</p>
+  </details>
+ </div>
+</div>
+
 <div class="card" data-card="depth">
  <div class="card-head" data-collapse="depth"><h3 class="card-title"><span class="sectionNo"></span> Стаканы и VWAP <span id="obPair" class="card-sub"></span></h3><button class="collapse-btn">▼</button></div>
  <div class="card-body">
@@ -675,11 +731,13 @@ body,.watch-btn,.ex-btn{transition:none}.watch-slot.empty .watch-btn{background:
  <label title="После 6 секунд без синхронного потока для поддерживаемых пар">Резерв REST<input style="width:22px" type="checkbox" id="obBackup" checked></label><button class="uiBtn" id="obFlip">⇄ Направление</button><button class="uiBtn" id="obPause">Пауза</button></div>
  <details id="feedBox" hidden><summary><b id="feedCount"></b><span id="feedPair"></span></summary><div id="feedList"></div><small>Лучшая покупка / продажа · нажми для выбора A или B. Возраст данных с * считается по времени получения. В режиме «все 17» подписки независимы от фильтров цен.</small></details>
  <div id="obStatus" role="status"></div>
- <div id="obResult"></div>
- <div class="obLegend"><b style="color:#37d9bf">━ Вход</b><b style="color:#f3b560">━ Выход</b><span>VWAP · текущий сеанс</span><span id="obTip"></span></div>
+ <div id="rdPick" hidden></div><div id="obResult"></div>
+ <div id="histBar"><button class="uiBtn" data-hours="0" aria-pressed="true">Сеанс</button><button class="uiBtn" data-hours="1">1 ч</button><button class="uiBtn" data-hours="12">12 ч</button><button class="uiBtn" data-hours="24">1 д</button><button class="uiBtn" data-hours="168">7 д</button><span id="histStats"></span></div>
+ <div class="obLegend"><b style="color:#37d9bf">━ Вход</b><b style="color:#f3b560">━ Выход</b><span id="histLabel">VWAP · сеанс</span><span id="obTip"></span></div>
  <canvas id="obGraph" aria-label="Вход и выход по VWAP, в процентах"></canvas>
  <div id="obBooks"></div>
  <details class="obHelp"><summary>Что означают цифры</summary>
+ <p>История VWAP записывается локально с начала наблюдения. Сохраняется первый пригодный снимок каждой минуты для одинаковых актива, направления, валюты, режима и размера позиции. Хранение до семи дней с лимитом около 500 000 записей. Данные не восстанавливаются задним числом. Поиск и запись приостанавливаются при скрытии вкладки. На графике «Сеанс» видны последние 360 точек.</p>
  <p>Позиция фиксирована по направлению. A — шорт, B — лонг. Вход = (продажа A / покупка B − 1) × 100%. Выход = (покупка A / продажа B − 1) × 100%. Выход показывает спред обратных операций в текущих стаканах. Он не предсказывает будущую цену.</p>
  <p>VWAP учитывает объём на каждом уровне, включая частичное заполнение последнего. Обе стороны округлены вниз до общего шага. В USDT количество определяется по цене покупки на B. Для постоянного количества выбери «Монеты». В расчёт входят все полученные уровни независимо от числа строк на экране.</p>
  <p>«После входа» — разница цен за вычетом двух комиссий входа, в % от покупки B. «Сразу закрыть» — результат четырёх операций с четырьмя комиссиями на этом снимке, без фандинга. Комиссии этого блока заданы вручную и отдельно от старого калькулятора. Котировки могут измениться до исполнения.</p>
@@ -2203,12 +2261,12 @@ const themes={
 frost:['Светлая','light','#f1f5fa','#245be1'],sand:['Песок','light','#efe6d6','#a04819'],
 ink:['Графит','dark','#1a1f2a','#99b1ff'],night:['Ночная','dark','#0b1a2e','#61acff'],pine:['Хвоя','dark','#122727','#40d4ac']}
 const cards=Object.fromEntries([...document.querySelectorAll('[data-card]')].map(e=>[e.dataset.card,e]))
-const namesUI={depth:"Стаканы",watchlist:'Наблюдение',settings:'Фильтры',arb:'Связки',tiles:'Биржи',ab:'Пара A/B',chart:'График',signal:'Направление',metrics:'Метрики',profit:'Калькулятор'}
-const originalOrder=['tiles','depth','chart','arb','watchlist','ab','settings','metrics','profit','signal'],fields=['paint','upColor','downColor','spacing','wide','textSize','curve','columns']
+const namesUI={radar:'Поиск VWAP',depth:"Стаканы",watchlist:'Наблюдение',settings:'Фильтры',arb:'Связки',tiles:'Биржи',ab:'Пара A/B',chart:'График',signal:'Направление',metrics:'Метрики',profit:'Калькулятор'}
+const originalOrder=['tiles','radar','depth','chart','arb','watchlist','ab','settings','metrics','profit','signal'],fields=['paint','upColor','downColor','spacing','wide','textSize','curve','columns']
 function palette(key){let dark=themes[key][1]==='dark';return {key,paint:themes[key][3],upColor:dark?'#4ade80':'#148044',downColor:dark?'#ff8b89':'#cb3838'}}
 function initial(){return {...palette('ink'),spacing:'16',wide:'1440px',textSize:'100',curve:'16',columns:'5',order:originalOrder.slice(),hidden:[]}}
 let ui=initial()
-try{const v=JSON.parse(localStorage.getItem(stylesKey));if(v?.order?.length===9&&!v.order.includes('depth'))v.order.splice(1,0,'depth');if(v&&Object.hasOwn(themes,v.key)&&Array.isArray(v.order)&&[...v.order].sort().join()===originalOrder.slice().sort().join()&&Array.isArray(v.hidden))ui={...ui,...v}}catch{}
+try{const v=JSON.parse(localStorage.getItem(stylesKey));if(v?.order?.length===9&&!v.order.includes('depth'))v.order.splice(1,0,'depth');if(v?.order?.length===10&&!v.order.includes('radar'))v.order.splice(v.order.indexOf('depth'),0,'radar');if(v&&Object.hasOwn(themes,v.key)&&Array.isArray(v.order)&&[...v.order].sort().join()===originalOrder.slice().sort().join()&&Array.isArray(v.hidden))ui={...ui,...v}}catch{}
 function ink(c){const x=c.slice(1).match(/../g).map(h=>parseInt(h,16)/255).map(v=>v<=.04045?v/12.92:((v+.055)/1.055)**2.4);return x[0]*.2126+x[1]*.7152+x[2]*.0722>.179?'#071221':'#fff'}
 function styleUI(save=true){
  const dark=themes[ui.key][1]==='dark'
@@ -2309,20 +2367,21 @@ function obPlot(){
  const w=obCanvas.clientWidth,h=obCanvas.clientHeight;if(!w||!h)return
  const dpr=Math.min(devicePixelRatio||1,2),g=obCtx
  obCanvas.width=w*dpr;obCanvas.height=h*dpr;g.setTransform(dpr,0,0,dpr,0,0)
- const r=w-82,p=obSamples,tip=$('obTip');tip.textContent=''
+ const r=w-82,p=histHours?histRows:obSamples,tip=$('obTip');tip.textContent=''
  g.font='11px system-ui';g.fillStyle='#9cabbd'
- if(!p.length){g.fillText('Ожидание синхронных стаканов',15,85);return}
+ $('histLabel').textContent=histHours?'VWAP · 1 мин':'VWAP · сеанс'
+ if(!p.length){g.fillText(histHours?'История накапливается при наблюдении':'Ожидание синхронных стаканов',15,85);return}
  const vals=p.flatMap(o=>[o.entry,o.close]),mx=Math.max(...vals),mn=Math.min(...vals),span=Math.max(mx-mn,.00001)
  const x=t=>14+(r-20)*(t-p[0].t)/Math.max(5000,p.at(-1).t-p[0].t),y=v=>18+(h-53)*(mx-v+span*.07)/(span*1.14)
  for(let i=0;i<4;i++){const v=mn+span*i/3;g.strokeStyle='#25344a';g.beginPath();g.moveTo(12,y(v));g.lineTo(r,y(v));g.stroke();g.fillText(obPct(v),r+4,y(v)+4)}
  for(const k of ['entry','close']){
  g.strokeStyle=g.fillStyle=k==='entry'?'#37d9bf':'#f3b560';g.lineWidth=1.6;g.beginPath()
- p.forEach((v,i)=>{if(!i||v.break||v.t-p[i-1].t>18000)g.moveTo(x(v.t),y(v[k]));else g.lineTo(x(v.t),y(v[k]))});g.stroke()
+ p.forEach((v,i)=>{if(!i||v.break||(histHours?Math.floor(v.t/60000)-Math.floor(p[i-1].t/60000)>1:v.t-p[i-1].t>18000))g.moveTo(x(v.t),y(v[k]));else g.lineTo(x(v.t),y(v[k]))});g.stroke()
  for(let v of p)g.fillRect(x(v.t)-1.8,y(v[k])-1.8,3.6,3.6)
  }
- g.fillStyle='#bac9dc';g.fillText(when(p[0].t,true),12,h-9);if(p.length>1)g.fillText(when(p.at(-1).t,true),r-45,h-9)
- if(obCursor!==null){let v=p.reduce((a,b)=>Math.abs(x(a.t)-obCursor)<Math.abs(x(b.t)-obCursor)?a:b);g.fillRect(x(v.t),8,1,h-30);tip.textContent=when(v.t,true)+' · '+obPct(v.entry)+' / '+obPct(v.close)+' · '+obFmt(v.q)+' '+state.asset.slice(0,-4)}
- else tip.textContent='Точек '+p.length+' · '+when(p.at(-1).t,true)
+ g.fillStyle='#bac9dc';g.fillText(histClock(p[0].t),12,h-9);if(p.length>1)g.fillText(histClock(p.at(-1).t),r-(histHours>=24?76:45),h-9)
+ if(obCursor!==null){let v=p.reduce((a,b)=>Math.abs(x(a.t)-obCursor)<Math.abs(x(b.t)-obCursor)?a:b);g.fillRect(x(v.t),8,1,h-30);tip.textContent=histClock(v.t)+' · '+obPct(v.entry)+' / '+obPct(v.close)+' · '+obFmt(v.q)+' '+state.asset.slice(0,-4)}
+ else tip.textContent='Точек '+p.length+' · '+histClock(p.at(-1).t)
 }
 const obFees=new Map()
 let recoveryTimes=[],lastWSCheck=0,downSince=0,reserve=null,reserveAt=0,reserveNote='',lastSource='',recoverAt=0,waiting='',held=null
@@ -2351,13 +2410,13 @@ function hold(reason){
 }
 function acceptBook(d,src){
  if(src!==lastSource)obBreak=true
- lastSource=src;obLast=d;held=null;waiting=''
+ lastSource=src;obLast=d;held=null;waiting='';histUnit=d.books[0].quote||'USDT';if(histHours)historyPoll()
  $('obBooks').classList.remove('frozen')
  obPaint(d)
  const t=oldest(d),skew=Math.abs(d.books[0].ts-d.books[1].ts)
  if(!d.calc){obBreak=true;obMessage(src+' · '+d.error+' · Δ '+skew+' мс','error');return}
- obMessage(src+' · '+when(t,true)+(d.books.some(o=>o.localTime)?' · * время приёма':'')+' · разница времени '+skew+' мс · без фандинга','ok')
- if(!obSamples.length||obSamples.at(-1).t<t){obSamples.push({t,entry:+d.calc.entry,close:+d.calc.close,q:d.calc.qty,break:obBreak});obBreak=false;if(obSamples.length>360)obSamples.shift();obPlot()}
+ obMessage(src+' · '+when(t,true)+(d.books.some(o=>o.localTime)?' · * время приёма':'')+' · разница времени '+skew+' мс · без фандинга'+(d.historyError?' · история не записана':''),'ok')
+ if(!obSamples.length||obSamples.at(-1).t<t){obSamples.push({t,entry:+d.calc.entry,close:+d.calc.close,q:d.calc.qty,break:obBreak});obBreak=false;if(obSamples.length>360)obSamples.shift();if(!histHours)obPlot()}
 }
 function tryReserve(path,generation,s,ids){
  if(reserve||Date.now()<reserveAt||!$('obBackup').checked||!ids.every(i=>obEx.has(i)))return
@@ -2390,7 +2449,7 @@ function obSync(force=false){
  if(key!==obKey||force){
   $('feedBox').hidden=true;$('obMode').options[0].textContent='Бюджет B';obKey=key;obGen++;obReq?.abort();obReq=null;resetFlow();obClear();obBreak=true;obTick=Date.now()+320
   if(!obCache.has(path)){if(obCache.size>=24)obCache.delete(obCache.keys().next().value);obCache.set(path,[])}
-  obSamples=obCache.get(path);obCursor=null;obPlot()
+  obSamples=obCache.get(path);obCursor=null;histUnit='';histKey='';historyPoll()
   $('obPair').textContent=s+' · A шорт '+EX_NAMES[state.a]+' / B лонг '+EX_NAMES[state.b]
   obMessage('Получаем стаканы…')
  }
@@ -2440,6 +2499,43 @@ obCanvas.onpointerleave=()=>{obCursor=null;obPlot()}
 new ResizeObserver(obPlot).observe(obCanvas)
 setInterval(()=>obSync(),100)
 
+let histHours=0,histRows=[],histKey='',histNext=0,histRequest=null,histUnit='',histNote=''
+function histClock(t){
+ return histHours>=24?new Date(t).toLocaleString('ru-RU',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}):when(t,true)
+}
+function historyPoll(){
+ const s=state.asset,a=state.a,b=state.b,size=$('obSize').value,mode=$('obMode').value
+ const unit=obLast?.books[0]?.quote||held?.books[0]?.quote||histUnit||'USDT'
+ const path=[s,a,b,unit,mode,size,histHours].join('/')
+ if(histKey!==path){
+  histRequest?.abort();histRequest=null;histKey=path;histRows=[];histNext=0;histNote='';obCursor=null
+  $('histStats').textContent=histHours?'Загрузка…':'История хранится на этом компьютере'
+  obPlot()
+ }
+ if(!histHours||histRequest||Date.now()<histNext||document.hidden||cards.depth.hidden||collapsedCards.has('depth'))return
+ if(!size||!obWS.has(a)||!obWS.has(b)){$('histStats').textContent='Выбери объём и две площадки';return}
+ const req=histRequest=new AbortController(),timeout=setTimeout(()=>req.abort(),6000)
+ fetch('/history/'+path,{headers:{'X-Scanner':'1'},cache:'no-store',signal:req.signal}).then(r=>r.json()).then(d=>{
+  if(req!==histRequest)return
+  if(!d.points)throw Error()
+  histRows=d.points
+  if(histRows.length){
+   const vals=histRows.map(p=>p.entry).sort((a,b)=>a-b),mid=Math.floor(vals.length/2)
+   $('histStats').textContent='Вход · мин '+obPct(vals[0])+' · медиана '+obPct((vals[mid]+vals[vals.length-1-mid])/2)+' · макс '+obPct(vals.at(-1))
+  }else $('histStats').textContent='Нет записей для этой пары и объёма'
+  obPlot()
+ }).catch(()=>{if(req===histRequest)$('histStats').textContent='Не удалось прочитать историю'}).finally(()=>{
+  clearTimeout(timeout);if(req===histRequest){histRequest=null;histNext=Date.now()+(histRows.length?20000:4000)}
+ })
+}
+$('histBar').onclick=e=>{
+ const b=e.target.closest('[data-hours]');if(!b)return
+ histHours=+b.dataset.hours
+ for(const x of $('histBar').querySelectorAll('button'))x.setAttribute('aria-pressed',x===b)
+ historyPoll()
+}
+setInterval(historyPoll,600)
+
 loadPersisted();
 writeSettingsToDOM();
 populateAssetSelect();
@@ -2449,6 +2545,162 @@ renderWatchlist();
 applyCollapse();
 el.assetInput.value=state.asset;
 $('fastList').innerHTML=ASSETS.map(a=>'<option value="'+a+'"></option>').join('')
+// The radar shares the server's book subscriptions with the individual A/B view.
+const rdStore='scanner.radar.1'
+let rdKeep=false,savedRadar={}
+try{savedRadar=JSON.parse(localStorage.getItem(rdStore)||'{}')||{}}catch{}
+const rdChosen=new Set((savedRadar.ids||grouped()).filter(i=>obWS.has(i)))
+const rdPins=new Set(savedRadar.pins||[])
+let rdPaused=!!savedRadar.paused,rdData=null,rdRequest=null,rdKey='',rdNext=0,rdLimit=10,rdSelected='',rdVisible=[],rdBusy=0
+for(const id of ['rdAssets','rdBudget','rdGoal','rdView','rdSort'])if(savedRadar[id]!=null)$(id).value=savedRadar[id]
+const rdRate=i=>i===state.a?$('obA').value:i===state.b?$('obB').value:obFees.get(i)??'0.06'
+const rdId=o=>[o.s,o.a,o.b].join('/')
+const rdMoney=v=>Number(v).toLocaleString('ru-RU',{maximumFractionDigits:4,minimumFractionDigits:2})
+const rdColor=v=>v>0?'var(--long)':v<0?'var(--short)':'var(--muted)'
+const rdFresh=o=>Date.now()-o.ts<=5000&&Date.now()-o.ts>=-1000
+function rdSave(){
+ const d={ids:[...rdChosen],pins:[...rdPins],fees:Object.fromEntries([...obWS].map(i=>[i,rdRate(i)])),paused:rdPaused}
+ for(const id of ['rdAssets','rdBudget','rdGoal','rdView','rdSort'])d[id]=$(id).value
+ try{localStorage.setItem(rdStore,JSON.stringify(d))}catch{}
+}
+function rdApply(){
+ $('rdToggle').textContent=rdPaused?'Продолжить':'Пауза'
+ $('rdCount').textContent='· '+rdChosen.size+' из 17'
+ for(const i of obWS){
+  $('enable_'+i).checked=rdChosen.has(i)
+  if(document.activeElement!==$('fee_'+i))$('fee_'+i).value=rdRate(i)
+ }
+}
+for(const i of obWS){
+ if(savedRadar.fees?.[i]!=null)obFees.set(i,savedRadar.fees[i])
+ const node=document.createElement('div')
+ node.innerHTML='<label><input id="enable_'+i+'" type="checkbox"> '+EX_NAMES[i]+'</label><input type="number" id="fee_'+i+'" aria-label="Комиссия '+EX_NAMES[i]+'" min="0" max="5" step="0.01"> %'
+ $('rdVenues').append(node)
+ $('enable_'+i).onchange=e=>{if(e.target.checked)rdChosen.add(i);else rdChosen.delete(i);rdChange()}
+ $('fee_'+i).oninput=e=>{
+  obFees.set(i,e.target.value)
+  if(i===state.a)$('obA').value=e.target.value
+  if(i===state.b)$('obB').value=e.target.value
+  obSync();rdChange()
+ }
+}
+for(const id of ['obA','obB'])$(id).addEventListener('input',()=>rdChange())
+function rdChange(){
+ rdApply();rdSave();rdKey='';rdNext=0;rdLimit=10;rdPoll()
+}
+for(const id of ['rdAssets','rdGoal','rdBudget'])$(id).oninput=rdChange
+for(const id of ['rdSort','rdView'])$(id).onchange=()=>{rdLimit=10;rdKeep=false;rdSave();rdDraw()}
+$('rdFilters').onclick=()=>{rdChosen.clear();for(const id of grouped())if(obWS.has(id))rdChosen.add(id);rdChange()}
+$('rdAll').onclick=()=>{for(const id of obWS)rdChosen.add(id);rdChange()}
+$('rdClear').onclick=()=>{rdChosen.clear();rdChange()}
+$('rdToggle').onclick=()=>{rdPaused=!rdPaused;rdChange()}
+$('rdMore').onclick=()=>{rdLimit+=20;rdDraw()}
+$('rdGo').onclick=()=>{reveal('radar');rdPoll()}
+function rdOpen(o){
+ if(!rdFresh(o))return rdDraw()
+ rdSelected=rdId(o)
+ $('obMode').value='usdt';$('obSize').value=$('rdBudget').value
+ $('obSource').value='pair';obPaused=false;$('obPause').textContent='Пауза'
+ pickPair(o.a,o.b)
+ if(state.asset!==o.s)setAsset(o.s)
+ reveal('depth');obSync(true);rdDetail()
+}
+function rdDetail(){
+ const o=rdData?.rows.find(r=>rdId(r)===rdSelected&&rdFresh(r))
+ const box=$('rdPick')
+ box.hidden=!o||[state.asset,state.a,state.b].join('/')!==rdSelected||$('obSize').value!==$('rdBudget').value||$('obMode').value!=='usdt'
+ if(box.hidden)return
+ box.textContent='Поиск · '+when(o.ts,true)+' · при цели '+$('rdGoal').value+'% результат '+val(+o.net,4)+' '+o.unit+' · при закрытии сейчас '+val(+o.instant,4)+' '+o.unit+' · покупка '+rdMoney(o.notional)+' '+o.unit+' · доступно по глубине и лимитам '+obFmt(o.cap)+' '+o.s.slice(0,-4)+' · в плюс до '+obFmt(o.profitable)+' '+o.s.slice(0,-4)+' · без фандинга'
+}
+function rdDraw(){
+ const d=rdData
+ rdDetail()
+ if(!d)return
+ const rows=d.rows.filter(rdFresh),kind=$('rdView').value,sort=$('rdSort').value
+ const pinned=o=>rdPins.has(rdId(o))
+ const results=rows.filter(o=>kind==='all'||(kind==='plus'?+o.net>0:pinned(o)))
+ results.sort((a,b)=>Number(pinned(b))-Number(pinned(a))||(sort==='s'?a.s.localeCompare(b.s):sort==='slip'?+a.slip- +b.slip:+b[sort]- +a[sort])||rdId(a).localeCompare(rdId(b)))
+ // Keep targets in place while the pointer or keyboard is over the table.
+ if($('rdBody').matches(':hover,:focus-within')&&rdVisible.length&&rdKeep){
+  const pos=new Map(rdVisible.map((o,i)=>[rdId(o),i]))
+  results.sort((a,b)=>(pos.get(rdId(a))??999)-(pos.get(rdId(b))??999))
+ }
+ rdKeep=true
+ rdVisible=results
+ const live=d.feeds.filter(x=>x.status==='WS').length
+ $('rdState').textContent='Стаканы '+live+'/'+d.feeds.length+'   ·   Направлений '+rows.length+'   ·   В плюс при цели '+rows.filter(o=>+o.net>0).length
+ $('rdTime').textContent=(d.historyError?'Ошибка записи истории · ':'')+when(d.time,true)+' · без фандинга'
+ $('rdDiag').textContent=Object.entries(d.excluded).map(([m,n])=>m+' — '+n).join('   ·   ')+'\n'+d.feeds.map(x=>x.s.slice(0,-4)+' / '+EX_NAMES[x.id]+' — '+x.status).join('\n')
+ $('rdMore').hidden=results.length<=rdLimit
+ $('rdEmpty').hidden=results.length>0
+ $('rdEmpty').textContent=rows.length?'Нет направлений по фильтру.':live<2?'Ожидаю свежие стаканы двух бирж.':'Нет подходящих объёмов или пар. Проверь диагностику ниже.'
+ const body=$('rdBody'),seen=new Set()
+ const nodes=new Map(Array.from(body.children).map(n=>[n.dataset.pair,n]))
+ results.slice(0,rdLimit).forEach((o,j)=>{
+  const k=rdId(o);seen.add(k)
+  let tr=nodes.get(k)
+  if(!tr){
+   tr=document.createElement('tr');tr.dataset.pair=k;tr.tabIndex=0
+   tr.innerHTML='<td><button type="button" aria-label="В избранное">☆</button><strong></strong><small></small></td>'+'<td></td>'.repeat(8)
+   tr.onclick=e=>{if(e.target.closest('button')){if(rdPins.has(k))rdPins.delete(k);else rdPins.add(k);rdKeep=false;rdSave();rdDraw()}else rdOpen(tr.rowData)}
+   tr.onkeydown=e=>{if(e.target===tr&&e.key==='Enter')rdOpen(tr.rowData)}
+  }
+  tr.rowData=o
+  const cells=tr.cells,btn=tr.querySelector('button')
+  btn.textContent=pinned(o)?'★':'☆';btn.setAttribute('aria-pressed',pinned(o))
+  tr.querySelector('strong').textContent=o.s.slice(0,-4)+' / '+o.unit
+  tr.querySelector('small').textContent=obFmt(o.qty)+' '+o.s.slice(0,-4)
+  cells[1].innerHTML=EX_NAMES[o.a]+' <span style="color:var(--muted)"> / </span> '+EX_NAMES[o.b]+'<small>'+quoteAge(o.ts,Date.now())+(o.local?' *':'')+'</small>'
+  cells[2].textContent=obPct(o.entry);cells[3].textContent=obPct(o.close)
+  cells[4].textContent=rdMoney(o.fees);cells[5].textContent=rdMoney(o.slip)
+  cells[6].textContent=+o.profitable>0?rdMoney(o.profitableCost):'—'
+  cells[6].title='Глубина до '+rdMoney(o.capCost)+' '+o.unit
+  cells[7].innerHTML='<b style="color:'+rdColor(+o.net)+'">'+val(+o.net,4)+'</b><small>'+obPct(o.pct)+'</small>'
+  cells[8].textContent='↗'
+  if(body.children[j]!==tr)body.insertBefore(tr,body.children[j]||null)
+ })
+ for(const [k,n] of nodes)if(!seen.has(k))n.remove()
+}
+function rdReset(msg){
+ rdData=null;rdVisible=[];$('rdBody').replaceChildren();$('rdState').textContent=msg;$('rdEmpty').hidden=true
+ $('rdTime').textContent='';$('rdMore').hidden=true;$('rdDiag').textContent='';$('rdPick').hidden=true
+}
+function rdPoll(){
+ const list=($('rdAssets').value.trim().toUpperCase()||state.asset).split(/[\s,;]+/).filter(Boolean)
+ const syms=[...new Set(list.map(s=>s.endsWith('USDT')?s:s+'USDT'))]
+ const ids=[...rdChosen],budget=$('rdBudget').value,goal=$('rdGoal').value
+ const path='/radar/'+syms.join(',')+'/usdt/'+budget+'/'+goal+'/'+ids.map(i=>i+':'+rdRate(i)).join(',')
+ const idle=rdPaused||document.hidden||cards.radar.hidden||collapsedCards.has('radar')
+ const key=path+'|'+idle
+ if(rdKey!==key){
+  rdKey=key;rdRequest?.abort();rdRequest=null;rdNext=Date.now()+420
+  rdReset(idle?'Поиск приостановлен':'Подключение…')
+ }
+ if(idle)return
+ if(!syms.length||syms.length>3||syms.some(s=>!/^[A-Z0-9]{1,28}USDT$/.test(s)))return rdReset('Введи до 3 тикеров через пробел')
+ if(ids.length<2||syms.length*ids.length>18)return rdReset('Выбери от 2 до '+Math.floor(18/syms.length)+' бирж для этого списка')
+ if(!(budget>0)||goal===''||Math.abs(+goal)>20||ids.some(i=>rdRate(i)===''||+rdRate(i)<0||+rdRate(i)>5))return rdReset('Проверь бюджет, комиссии и цель от −20 до +20%')
+ if(rdData&&Date.now()-rdData.time>5000)rdReset('Связь прервана · жду обновления')
+ else if(rdVisible.some(o=>!rdFresh(o)))rdDraw()
+ if(rdRequest||Date.now()<rdNext||Date.now()<rdBusy)return
+ const req=rdRequest=new AbortController(),timer=setTimeout(()=>req.abort(),5500)
+ rdBusy=Date.now()+750
+ fetch(path,{headers:{'X-Scanner':'1'},cache:'no-store',signal:req.signal}).then(r=>r.json()).then(d=>{
+  if(req!==rdRequest||rdKey!==key)return
+  if(!d.rows)return rdReset(d.error||'Нет данных')
+  rdData=d;rdDraw()
+ }).catch(()=>{if(req===rdRequest)rdReset('Сервер недоступен · повторяю подключение')}).finally(()=>{clearTimeout(timer);if(req===rdRequest){rdRequest=null;rdNext=Date.now()+500}})
+}
+$('rdCSV').onclick=()=>{
+ const lines=['asset;quote;short;long;utc;quantity;notional;entry_pct;exit_pct;goal_pct;fees;slippage;scenario_pnl;scenario_pct;depth_qty;positive_qty;immediate_pnl']
+ for(const o of rdVisible.filter(rdFresh))lines.push([o.s.slice(0,-4),o.unit,o.a,o.b,new Date(o.ts).toISOString(),o.qty,o.notional,o.entry,o.close,$('rdGoal').value,o.fees,o.slip,o.net,o.pct,o.cap,o.profitable,o.instant].join(';'))
+ if(lines.length===1)return toast('Нет свежих строк для выгрузки')
+ const a=document.createElement('a');a.download='ScannerPro-VWAP.csv';a.href=URL.createObjectURL(new Blob(['\uFEFF'+lines.join('\r\n')],{type:'text/csv;charset=utf-8'}));a.click();setTimeout(()=>URL.revokeObjectURL(a.href),3000)
+}
+$('obA').value=obFees.get(state.a)??'0.06'
+$('obB').value=obFees.get(state.b)??'0.06'
+rdApply();setInterval(rdPoll,250)
+
 log("Started | assets:",ASSETS.length,"| venues:",EX_IDS.length,"| watch:",watchSlots.filter(Boolean).length);
 tick();
 })();

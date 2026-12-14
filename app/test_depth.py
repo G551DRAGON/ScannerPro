@@ -52,4 +52,27 @@ class Depth(unittest.TestCase):
     def test_reject(self):
         for pair in ['gate/gate','binance/abc']:
             with self.assertRaises(ValueError):handle('/depth/BTCUSDT/'+pair+'/base/100/0/0',None)
+    def scenario(self,q='1',fa='.1',fb='.2',mode='base'):
+        from depth import assess,curves
+        return assess(curves(self.a),curves(self.b),self.lot,self.lot,D(fa),D(fb),D(0),D(q),mode)
+    def test_scenario(self):
+        x=self.scenario()
+        self.assertEqual((x['fees'],x['net'],x['slip'],x['cap']),(D('.601'),D('3.399'),0,7))
+        self.assertEqual(x['instant'],self.calc('1')['instant'])
+    def test_break_even(self):
+        self.a=book('a',100,107)
+        x=self.scenario('1','0','0')
+        self.assertEqual((x['net'],x['profitable']),(0,0))
+    def test_budget_and_slip(self):
+        x=self.scenario('411',mode='usdt')
+        self.assertEqual((x['qty'],x['notional']),(4,402))
+        self.assertGreater(x['slip'],0)
+        self.assertAlmostEqual(x['net']+x['fees']+x['slip'],D(16))
+    def test_positive_prefix(self):
+        self.a['bids']=[(D(101),D(2)),(D(90),D(5))]
+        x=self.scenario('1','0','0')
+        self.assertEqual(x['profitable'],D('2.1'))
+        self.assertLess(self.scenario('2.2','0','0')['net'],0)
+    def test_scenario_limit(self):
+        with self.assertRaises(ValueError):self.scenario('7.1')
 if __name__=='__main__':unittest.main()
