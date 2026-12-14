@@ -114,6 +114,8 @@ class Hub:
                         if k in jobs:jobs.pop(k).cancel()
                     elif k not in jobs:jobs[k]=asyncio.create_task(self.run(k))
             await asyncio.sleep(.2)
+    async def connect(self,id,s,emit):
+        await stream(id,s,emit)
     async def run(self,k):
         s,id=k
         fails=0
@@ -128,7 +130,7 @@ class Hub:
         while True:
             try:
                 put('Подключение')
-                await stream(id,s,emit)
+                await self.connect(id,s,emit)
                 raise ConnectionError()
             except asyncio.CancelledError:raise
             except Exception as e:
@@ -169,3 +171,73 @@ def handle(path):
         out['calc']=calculate(x,y,rows[a][2],rows[b][2],size,mode,fa,fb)
     except ValueError as e:out['error']=str(e)
     return out
+
+# Separate from depth: a last trade must never substitute for a book.
+TICKERS={
+    'gate':'wss://fx-ws.gateio.ws/v4/ws/usdt',
+    'bingx':'wss://open-api-swap.bingx.com/swap-market',
+    'bybit':'wss://stream.bybit.com/v5/public/linear',
+    'okx':'wss://ws.okx.com:8443/ws/v5/public',
+    'bitget':'wss://ws.bitget.com/v2/ws/public',
+    'binance':'wss://fstream.binance.com/market/ws/'
+}
+def subscription(id,s):
+    if id=='gate':return dict(time=int(time.time()),channel='futures.tickers',event='subscribe',payload=[s[:-4]+'_USDT'])
+    if id=='bingx':return dict(id='scanner',reqType='sub',dataType=s[:-4]+'-USDT@ticker')
+    if id=='bybit':return dict(op='subscribe',args=['tickers.'+s])
+    if id=='okx':return dict(op='subscribe',args=[dict(channel='tickers',instId=s[:-4]+'-USDT-SWAP')])
+    if id=='bitget':return dict(op='subscribe',args=[dict(channel='ticker',instType='USDT-FUTURES',instId=s)])
+
+def ticker_value(id,s,j):
+    base=s[:-4]
+    if id=='gate' and j.get('channel')=='futures.tickers' and j.get('event')=='update':
+        for row in j['result']:
+            if row['contract']==base+'_USDT':return row['last'],j['time_ms']
+    if id=='bingx' and j.get('dataType')==base+'-USDT@ticker' and j.get('data') and j['data'].get('s')==base+'-USDT':
+        return j['data']['c'],j['data']['E']
+    if id=='bybit' and j.get('topic')=='tickers.'+s and j.get('data',{}).get('lastPrice'):
+        return j['data']['lastPrice'],j['ts']
+    if id=='binance' and j.get('s')==s and j.get('e')=='aggTrade':return j['p'],j['T']
+    if id in ('okx','bitget') and j.get('data') and j.get('arg',{}).get('instId')==(base+'-USDT-SWAP' if id=='okx' else s):
+        row=j['data'][0]
+        return row['last' if id=='okx' else 'lastPr'],row.get('ts') or j['ts']
+
+async def ticker_stream(id,s,emit):
+    import aiohttp,json,zlib
+    url=TICKERS[id]+(s.lower()+'@aggTrade' if id=='binance' else '')
+    async with aiohttp.ClientSession(trust_env=True,timeout=aiohttp.ClientTimeout(total=None,sock_connect=15)) as session:
+        async with session.ws_connect(url,heartbeat=15,max_msg_size=262144) as ws:
+            sub=subscription(id,s)
+            if sub:await ws.send_json(sub)
+            last=time.monotonic()
+            stamp=0
+            while True:
+                msg=await ws.receive(timeout=20)
+                if time.monotonic()-last>25:raise asyncio.TimeoutError()
+                if msg.type==aiohttp.WSMsgType.BINARY:
+                    raw=zlib.decompressobj(31).decompress(msg.data,262144).decode()
+                elif msg.type==aiohttp.WSMsgType.TEXT:raw=msg.data
+                else:raise ConnectionError()
+                if raw=='Ping':
+                    await ws.send_str('Pong')
+                    continue
+                if raw=='pong':continue
+                tick=ticker_value(id,s,json.loads(raw))
+                if not tick:continue
+                value,ts=dec(tick[0]),int(tick[1])
+                if value<=0 or ts<stamp or not -1000<=now()-ts<5000:continue
+                stamp=ts
+                last=time.monotonic()
+                emit(dict(ts=ts,price=value),None)
+
+class QuoteHub(Hub):
+    async def connect(self,id,s,emit):
+        await ticker_stream(id,s,emit)
+quotes=QuoteHub()
+
+def quote_snapshot(path):
+    _,_,s,venues=path.split('/')
+    ids=set(venues.split(','))
+    need(re.fullmatch('[A-Z0-9]{1,28}USDT',s) and ids<=TICKERS.keys(),'Неверная подписка')
+    rows=quotes.read(s,ids)
+    return {i:q for i,(_,q,_) in rows.items() if q and -1000<=now()-q['ts']<5000}

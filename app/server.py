@@ -64,9 +64,11 @@ class Viewer(BaseHTTPRequestHandler):
         if self.path=='/update' and self.local_action():
             code,data,status=200,json.dumps(self.server.manager.status()).encode(),'ok'
             mime='application/json'
-        elif self.path.startswith(('/depth/','/live/')) and self.headers.get('X-Scanner')=='1':
+        elif self.path.startswith(('/depth/','/live/','/quotes/')) and self.headers.get('X-Scanner')=='1':
             try:
-                result=live.handle(self.path) if self.path.startswith("/live/") else depth.handle(self.path,lambda:req.build_opener(Fixed))
+                if self.path.startswith('/quotes/'):result=live.quote_snapshot(self.path)
+                elif self.path.startswith('/live/'):result=live.handle(self.path)
+                else:result=depth.handle(self.path,lambda:req.build_opener(Fixed))
             except ImportError:
                 result={'error':'Не установлен модуль WebSocket. Запусти Start.cmd или выбери REST.'}
             except (ValueError,ArithmeticError) as e:

@@ -446,6 +446,9 @@ body,.watch-btn,.ex-btn{transition:none}.watch-slot.empty .watch-btn{background:
 .venue[data-role=a]{border-color:var(--accent);background:var(--shade)}.venue[data-role=b]{border-color:var(--arb);background:color-mix(in srgb,var(--arb) 7%,var(--card))}
 .venue button{border:0;background:transparent;color:inherit;font:inherit;cursor:pointer;padding:0}
 .venue svg{display:block;width:100%;height:34px;margin:6px 0 10px}
+.venue[data-source="WS"] .route{color:var(--long)}
+.venue[data-source="offline"] .vprice,.venue[data-source="offline"] svg{opacity:.55}
+.venue[data-source="offline"] .route{color:var(--neutral)}
 .vhead{font-size:calc(14px * var(--unit));gap:5px}.vhead .route{margin-left:auto;color:var(--muted);font-size:10px;letter-spacing:.3px}
 .vhead button{font-size:21px;color:var(--muted);line-height:1}.vhead button[aria-pressed=true]{color:#e89b12}
 .vquote{margin-top:10px;justify-content:space-between}.vquote .vprice{font-size:calc(18px * var(--unit));font-weight:680;letter-spacing:-.65px}.vquote .vprice:hover{text-decoration:underline;text-decoration-style:dotted}
@@ -457,7 +460,10 @@ body,.watch-btn,.ex-btn{transition:none}.watch-slot.empty .watch-btn{background:
 #assetLabel{color:var(--accent)}.wrap .top{padding:13px 0}.wrap .card-head button.collapse-btn{color:var(--muted)}
 #network .noteUI{margin-top:10px}.arb-item{padding:9px 12px}.arb-item:focus-visible{outline:2px solid var(--accent)}
 @container(max-width:1050px){.desk label,.desk>div{flex:auto}.desk .deskAsset{flex-basis:100%}.desk .deskPct{min-width:104px}.vtools .hint{margin-left:0}}
-@container(max-width:620px){.desk label{width:calc(50% - 34px)}.desk .deskPct{flex:1}.desk{gap:6px;padding:9px}.desk .uiBtn{padding:6px}.wrap .status-bar{gap:6px}.vtools input[type=search]{width:111px}.vtools{gap:5px}#tiles{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}.venue{padding:8px}.vhead{font-size:12px}.vhead .route{font-size:9px}.vact{display:grid;grid-template-columns:1fr 1fr 1fr}.vact button[data-do=graph]{grid-row:2;grid-column:span 3}.vquote{display:grid;gap:3px}.vquote .vprice{text-align:left;font-size:16px}.vtools .hint{font-size:11px}.top .logo{width:34px;height:34px}}
+@container(max-width:620px){.desk label{width:calc(50% - 34px)}.desk .deskPct{flex:1}.desk{gap:6px;padding:9px}.desk .uiBtn{padding:6px}.wrap .status-bar{gap:6px}.vtools input[type=search]{width:111px}.vtools{gap:5px}#tiles{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}.venue{padding:8px}.venue[data-source="WS"] .route{color:var(--long)}
+.venue[data-source="offline"] .vprice,.venue[data-source="offline"] svg{opacity:.55}
+.venue[data-source="offline"] .route{color:var(--neutral)}
+.vhead{font-size:12px}.vhead .route{font-size:9px}.vact{display:grid;grid-template-columns:1fr 1fr 1fr}.vact button[data-do=graph]{grid-row:2;grid-column:span 3}.vquote{display:grid;gap:3px}.vquote .vprice{text-align:left;font-size:16px}.vtools .hint{font-size:11px}.top .logo{width:34px;height:34px}}
 </style>
 <style>
 .obTools,.obLegend,#obStatus{display:flex;gap:12px;align-items:end;flex-wrap:wrap}
@@ -525,7 +531,7 @@ body,.watch-btn,.ex-btn{transition:none}.watch-slot.empty .watch-btn{background:
 </div>
 
 <div class="card" id="network" hidden style="padding:13px 15px">
-<div class="flexUI" style="flex-wrap:wrap"><strong id="netmode"></strong><label class="chk"><input type="checkbox" id="streams" checked>WebSocket для последних цен</label></div>
+<div class="flexUI" style="flex-wrap:wrap"><strong id="netmode"></strong><label class="chk"><input type="checkbox" id="streams" checked>WebSocket для последних цен · 6 бирж</label></div>
 <p id="quotes" style="font:600 14px/1.8 system-ui;color:var(--accent);overflow-wrap:anywhere"></p>
 <button disabled class="uiBtn" id="adopt" style="margin-bottom:10px">Сравниваем каналы…</button><div class="noteUI">Пара по качеству связи · сначала доля успешных ответов REST, затем скорость. Цены для справки, включая другие типы рынков.</div><details><summary style="cursor:pointer;font-size:14px">Диагностика сети и сравнение с VPN</summary>
 <p class="noteUI">Показаны успешные ответы REST с распознанными активами и медиана времени запроса. Для сравнения сохрани результат после нескольких обновлений, переключи системный VPN и перезагрузи страницу. Выбери те же площадки. Кнопки сохраняют замер, VPN они не включают.</p>
@@ -614,7 +620,7 @@ body,.watch-btn,.ex-btn{transition:none}.watch-slot.empty .watch-btn{background:
     <button class="collapse-btn" type="button">▼</button>
   </div>
   <div class="card-body">
-<div class="vtools"><input type="search" placeholder="Поиск биржи" aria-label="Поиск биржи" id="vSearch"><select id="vSort" aria-label="Сортировка"><option value="fixed">По умолчанию</option><option value="price">Сначала дороже</option><option value="low">Сначала дешевле</option><option value="deviation">По отклонению</option></select><label class="chk"><input type="checkbox" id="pinsOnly">★ Закреплённые</label><span class="hint">Отклонение от средней цены CEX · нажми цену, чтобы скопировать</span></div><div class="tiles" id="tiles"><div class="tile" style="opacity:.5"><span class="t-name">Загрузка…</span></div></div>
+<div class="vtools"><input type="search" placeholder="Поиск биржи" aria-label="Поиск биржи" id="vSearch"><select id="vSort" aria-label="Сортировка"><option value="fixed">По умолчанию</option><option value="price">Сначала дороже</option><option value="low">Сначала дешевле</option><option value="deviation">По отклонению</option></select><label class="chk"><input type="checkbox" id="pinsOnly">★ Закреплённые</label><span class="hint">WS² — поток через локальный сервер · нажми цену для копирования</span></div><div class="tiles" id="tiles"><div class="tile" style="opacity:.5"><span class="t-name">Загрузка…</span></div></div>
   </div>
 </div>
 
@@ -1548,11 +1554,11 @@ function renderTiles(prices){
  const asset=state.asset,now=Date.now(),ids=grouped(),rows=[],values=[],sorting=$('vSort').value
  const pinsOnly=$('pinsOnly').checked
  for(const id of ids){
- const v=prices[id]?.[asset],x=links[id],ws=socketData[id],via=ws?.asset===asset&&now-ws.time<8000
- const ts=via?ws.time:x.since,feed=via?'WS':'REST'
+ const v=prices[id]?.[asset],x=links[id],ws=activeQuote(id,asset,now),via=!!ws
+ const ts=via?ws.time:x.since,feed=via?(ws.relay?'WS²':'WS'):'REST'
  let series=historyPrices.get(id)
  if(series?.asset!==asset){series={asset,points:[],time:0};historyPrices.set(id,series)}
- if(v>0&&series.time!==ts){
+ if(v>0&&series.time<ts){
  if(ts-series.time>30000)series.points=[]
  series.points.push(v);series.time=ts;if(series.points.length>48)series.points.shift()
  }
@@ -1566,18 +1572,22 @@ function renderTiles(prices){
  const order=rows.map(o=>o.id).join(',')
  for(const {id,v,ts,feed,series} of rows){
  const n=tileNodes.get(id)||newTile(id),pin=favorites.has(id),role=id===state.a?'a':id===state.b?'b':'',good=v>0
- const key=[asset,v,role,pin,feed,ts,good&&pool.includes(id)?avg:'',links[id].note].join(':')
+ const link=links[id],conn=subscribed[id]
+ const route=good?feed+' · '+quoteAge(ts,now):series.time?'Архив · '+quoteAge(series.time,now):link.running?'Запрос · '+quoteAge(link.started,now):link.fail?'Повтор '+Math.max(0,Math.ceil((link.next-now)/1000))+' с':'Нет цены'
+ const key=[asset,v,role,pin,feed,ts,route,conn?.note,good&&pool.includes(id)?avg:'',links[id].note].join(':')
  if(n.key===key)continue
  n.key=key;n.node.dataset.role=role;n.node.classList.toggle('empty',!good)
  setText(n.pin,pin?'★':'☆');n.pin.setAttribute('aria-pressed',pin)
  for(let r of ['a','b'])n[r].setAttribute('aria-pressed',role===r)
- setText(n.route,good?feed:series.time?'Архив '+when(series.time,true):(links[id].running?'Запрос':'Нет цены'))
+ setText(n.route,route)
+ n.route.title=(feed==='WS²'?'WebSocket через локальный сервер':feed==='WS'?'Время биржи':'Возраст от начала запроса REST')+' · '+(conn?.note||'')+' · '+link.note
+ n.node.dataset.source=good?(feed==='WS²'?'WS':feed):'offline'
  setText(n.price,fmtPrice(good?v:series.points.at(-1)));n.price.disabled=!good
  const pct=good&&pool.includes(id)&&values.length>1?(v/avg-1)*100:null
  setText(n.diff,pct===null?(good?'Справочно':'—'):fmtPct(pct))
  n.diff.style.color=pct>0?'var(--long)':pct<0?'var(--short)':'var(--muted)'
  const pts=series.points,lo=Math.min(...pts),hi=Math.max(...pts)
- n.path.setAttribute('points',!good?'':pts.map((z,i)=>(i*170/Math.max(1,pts.length-1)).toFixed(1)+','+(lo===hi?17:31-28*(z-lo)/(hi-lo)).toFixed(1)).join(' '))
+ n.path.setAttribute('points',!pts.length?'':pts.map((z,i)=>(i*170/Math.max(1,pts.length-1)).toFixed(1)+','+(lo===hi?17:31-28*(z-lo)/(hi-lo)).toFixed(1)).join(' '))
  n.path.setAttribute('stroke',pts.at(-1)<pts[0]?'var(--short)':'var(--long)')
  setText(n.details,(good?'Получено в '+when(ts,true)+' · '+pts.length+' точек':links[id].note)+' · REST '+links[id].ok+'/'+links[id].n+' · '+(median(links[id].samples)||'—')+' мс')
  }
@@ -1725,7 +1735,7 @@ function getPlot(){
 function recordPoint(now){
  let p=getPlot()
  if(state.a===state.b||!(state.priceA>0&&state.priceB>0))return
- const times=[state.a,state.b].map(id=>{let ws=socketData[id];return ws?.asset===state.asset&&now-ws.time<8000?ws.time:links[id].since})
+ const times=[state.a,state.b].map(id=>{return activeQuote(id,state.asset,now)?.time??links[id].since})
  if(!times.every(t=>t>0&&now-t<18000)||Math.abs(times[0]-times[1])>5000)return
  let mark=Math.max(...times)
  if(mark===p.mark||now-(p.live.at(-1)?.t||0)<1800)return
@@ -1927,59 +1937,161 @@ for(const id of EX_IDS)links[id]={since:0,next:0,samples:[],fail:0,n:0,ok:0,note
 function median(v){if(!v.length)return 0;let a=v.slice().sort((a,b)=>a-b);return Math.round((a[Math.floor((a.length-1)/2)]+a[Math.floor(a.length/2)])/2)}
 async function poll(id){
  const x=links[id];if(x.running)return
- x.running=true;const start=performance.now()
+ x.running=true;x.started=Date.now();const start=performance.now()
  try{
  let m=await PRICE_FETCHERS[id](),n=ASSETS.filter(a=>m[a]>0).length
  if(!n)throw Error('Нет совпадений с каталогом')
- x.since=Date.now();x.data=m;x.note=n+' активов';x.fail=0;x.ok++
+ if(performance.now()-start>=18000)throw Error('Ответ устарел')
+ x.since=x.started;x.data=m;x.note=n+' активов';x.fail=0;x.ok++
  x.samples.push(Math.round(performance.now()-start));if(x.samples.length>20)x.samples.shift()
  x.next=Date.now()+Math.max(1500,5000-(performance.now()-start))
  }catch(e){
- x.data=null;x.fail++
+ x.fail++
  x.note=e.name==='AbortError'?'Тайм-аут':e instanceof TypeError?'Сеть / CORS':String(e.message).slice(0,55)
- x.next=Date.now()+(/403|429|404|451/.test(x.note)?120000:Math.min(60000,5000*2**x.fail))
+ x.next=Date.now()+(/403|429|404|451/.test(x.note)?120000:Math.min(45000,2200*2**Math.min(5,x.fail-1))+Math.random()*900)
  }finally{x.running=false;x.n++;dirty=true}
 }
 const specs={
+ gate:['wss://fx-ws.gateio.ws/v4/ws/usdt',a=>({time:Math.floor(Date.now()/1000),channel:'futures.tickers',event:'subscribe',payload:[toGate(a)]}),(m,a)=>{
+  if(m.channel!=='futures.tickers'||m.event!=='update'||!Array.isArray(m.result))return []
+  const tick=m.result.find(t=>t.contract===toGate(a))
+  return [tick?.last,m.time_ms||m.time*1000]
+ }],
+ bingx:['wss://open-api-swap.bingx.com/swap-market',a=>({id:'scanner',reqType:'sub',dataType:toBingx(a)+'@ticker'}),(m,a)=>m.dataType===toBingx(a)+'@ticker'&&m.data?.s===toBingx(a)?[m.data.c,m.data.E]:[]],
  bybit:['wss://stream.bybit.com/v5/public/linear',a=>({op:'subscribe',args:['tickers.'+a]}),(m,a)=>m.topic==='tickers.'+a?[m.data?.lastPrice,m.ts]:[]],
  okx:['wss://ws.okx.com:8443/ws/v5/public',a=>({op:'subscribe',args:[{channel:'tickers',instId:toOkx(a)}]}),(m,a)=>m.arg?.instId===toOkx(a)?[m.data?.[0]?.last,m.data?.[0]?.ts]:[]],
  bitget:['wss://ws.bitget.com/v2/ws/public',a=>({op:'subscribe',args:[{channel:'ticker',instType:'USDT-FUTURES',instId:a}]}),(m,a)=>m.arg?.instId===a?[m.data?.[0]?.lastPr,m.data?.[0]?.ts||m.ts]:[]],
  binance:['wss://fstream.binance.com/market/ws/',null,(m,a)=>m.s===a?[m.p,m.T]:[]]}
+const relayData={},missingSince={}
+let relayRequest=null
+function directQuote(id,asset,now){
+ const q=socketData[id]
+ return subscribed[id]?.ws?.readyState===1&&q?.asset===asset&&now-q.time<8000&&now-q.time>=-1000?q:null
+}
+function activeQuote(id,asset,now){
+ const direct=directQuote(id,asset,now),relay=relayData[id]
+ if($('streams').checked&&relay?.asset===asset&&now-relay.time<5000&&now-relay.time>=-1000&&(!direct||relay.time>direct.time))return relay
+ return direct
+}
+async function relayPoll(){
+ if(!local||document.hidden||relayRequest)return
+ const asset=state.asset,now=Date.now(),ids=[]
+ for(const id of Object.keys(specs)){
+  if(!$('streams').checked||!enabledExchanges.has(id)||directQuote(id,asset,now)){
+   delete missingSince[id]
+   if(!$('streams').checked||!enabledExchanges.has(id))delete relayData[id]
+   continue
+  }
+  if(missingSince[id]?.asset!==asset)missingSince[id]={asset,since:now}
+  if(now-missingSince[id].since>=3000)ids.push(id)
+ }
+ if(!ids.length)return
+ const ctrl=relayRequest=new AbortController(),timer=setTimeout(()=>ctrl.abort(),2800)
+ try{
+  const resp=await fetch('/quotes/'+asset+'/'+ids.join(','),{headers:{'X-Scanner':'1'},signal:ctrl.signal,cache:'no-store'})
+  if(!resp.ok)return
+  const rows=await resp.json()
+  if(state.asset!==asset||!$('streams').checked)return
+  for(const id of ids){
+   const q=rows[id]
+   if(!q||!enabledExchanges.has(id)||!Number.isFinite(+q.price)||+q.price<=0)continue
+   if(relayData[id]?.asset===asset&&relayData[id].time>=q.ts)continue
+   relayData[id]={asset,time:+q.ts,price:+q.price,relay:true};dirty=true
+  }
+ }catch{}finally{clearTimeout(timer);relayRequest=null}
+}
+setInterval(relayPoll,500)
+function quoteAge(ts,now){
+ const seconds=Math.max(0,Math.floor((now-ts)/1000))
+ return seconds<1?'<1 с':seconds<60?seconds+' с':Math.floor(seconds/60)+' мин'
+}
+async function tickerMessage(id,x,ws,asset,decode,frame){
+ const current=()=>subscribed[id]===x&&x.ws===ws&&ws.readyState===1
+ if(!current())return
+ try{
+  let raw=frame
+  if(typeof raw!=='string'){
+   const blob=raw instanceof Blob?raw:new Blob([raw])
+   raw=await new Response(blob.stream().pipeThrough(new DecompressionStream('gzip'))).text()
+   if(!current())return
+  }
+  if(raw==='Ping'){ws.send('Pong');return}
+  if(raw==='pong'||raw==='Pong')return
+  const msg=JSON.parse(raw)
+  if(msg.error||msg.event==='error'||(msg.code&&+msg.code!==0)){
+   x.note='Ошибка подписки';ws.close();return
+  }
+  const [v,ts]=decode(msg,asset)
+  if(!(Number.isFinite(+v)&&+v>0))return
+  const now=Date.now(),age=now-Number(ts)
+  if(!Number.isFinite(age)||age>=8000||age< -1000){x.note='Задержка / часы';return}
+  if(socketData[id]?.asset===asset&&socketData[id].time>+ts)return
+  if(x.note!=='поток'&&links[id].data?.[asset]>0&&links[id].since>+ts&&age>1500)return
+  socketData[id]={asset,price:+v,time:+ts}
+  x.last=performance.now();x.fail=0;x.note='поток';dirty=true
+ }catch{if(current())x.note='Ошибка формата WS'}
+}
 function sockets(){
  for(const [id,[url,subscribe,decode]] of Object.entries(specs)){
-  let asset=state.asset,old=subscribed[id]
+  const asset=state.asset
+  let old=subscribed[id]
   if(old&&(old.asset!==asset||!enabledExchanges.has(id)||!$('streams').checked)){
    delete subscribed[id];delete socketData[id];old.ws?.close();old=null;dirty=true
   }
   if(!$('streams').checked||!enabledExchanges.has(id))continue
-  if(old&&old.ws){if(performance.now()-old.last>35000)old.ws.close();continue}
-  if(old&&old.retry>Date.now())continue
-  const x=subscribed[id]={asset,fail:old?.fail||0,note:'подключение',last:performance.now(),retry:Date.now()+30000}
-  try{
-   let ws=x.ws=new WebSocket(url+(subscribe?'':asset.toLowerCase()+'@aggTrade'))
-   ws.onopen=()=>{x.note='ожидание цены';if(subscribe)ws.send(JSON.stringify(subscribe(asset)))}
-   ws.onmessage=e=>{
-    if(subscribed[id]!==x||e.data==='pong')return
-    try{const msg=JSON.parse(e.data),[v,ts]=decode(msg,asset)
-    if(+v>0&&Number.isFinite(+v)&&Math.abs(Date.now()-Number(ts))<12000){
-      socketData[id]={asset,price:+v,time:Date.now()};x.note='поток';x.fail=0;x.last=performance.now();dirty=true
-    }else if(+v>0)x.note='проверь часы'
-    }catch{}
+  if(old?.ws){
+   if(performance.now()-old.last>(old.ws.readyState===0?15000:20000)){
+    const dead=old.ws;old.lost('Нет данных');dead.close()
    }
-   ws.onclose=e=>{if(subscribed[id]===x){delete socketData[id];x.ws=null;x.note='закрыт '+e.code;x.retry=Date.now()+Math.min(60000,2000*2**Math.min(5,x.fail++))+Math.random()*800;dirty=true}}
-  }catch{x.note='недоступен'}
+   continue
+  }
+  if(old&&old.retry>Date.now())continue
+  const x=subscribed[id]={asset,fail:old?.fail||0,note:'подключение',last:performance.now(),retry:0}
+  x.lost=note=>{
+   if(subscribed[id]!==x||x.retry)return
+   x.ws=null;x.note=note
+   x.retry=Date.now()+Math.min(60000,2000*2**Math.min(5,x.fail++))+Math.random()*800
+   // The last timestamp prevents switching back to an older REST snapshot.
+   dirty=true
+  }
+  try{
+   const ws=x.ws=new WebSocket(url+(subscribe?'':asset.toLowerCase()+'@aggTrade'))
+   ws.onopen=()=>{
+    if(subscribed[id]!==x||x.ws!==ws)return
+    x.last=performance.now();x.note='ожидание цены'
+    if(subscribe)ws.send(JSON.stringify(subscribe(asset)))
+   }
+   ws.onmessage=e=>tickerMessage(id,x,ws,asset,decode,e.data)
+   ws.onclose=e=>x.lost('Закрыт '+e.code)
+  }catch{x.lost('Недоступен')}
  }
 }
-setInterval(()=>{for(const [id,x] of Object.entries(subscribed))if(x.ws?.readyState===1&&id!=='binance')x.ws.send(id==='bybit'?'{"op":"ping"}':'ping')},18000)
+setInterval(()=>{
+ for(const [id,x] of Object.entries(subscribed)){
+  if(x.ws?.readyState!==1||id==='binance'||id==='bingx')continue
+  const heartbeat=id==='gate'?JSON.stringify({time:Math.floor(Date.now()/1000),channel:'futures.ping'}):id==='bybit'?'{"op":"ping"}':'ping'
+  try{x.ws.send(heartbeat)}catch{x.ws?.close()}
+ }
+},18000)
 function snapshot(){
- let m={}
- for(let id of grouped()){
-  let x=links[id],v=socketData[id]
-  if(x.data&&Date.now()-x.since<18000)m[id]=x.data
-  if(v?.asset===state.asset&&Date.now()-v.time<8000)m[id]={__proto__:m[id]||null,[state.asset]:v.price}
+ const m={},now=Date.now()
+ for(const id of grouped()){
+  const x=links[id],v=activeQuote(id,state.asset,now)
+  if(x.data&&now-x.since<18000)m[id]=x.data
+  if(v)m[id]={__proto__:m[id]||null,[state.asset]:v.price}
+  else if(m[id]&&[socketData[id],relayData[id]].some(q=>q?.asset===state.asset&&x.since<q.time))
+   m[id]={__proto__:m[id],[state.asset]:undefined}
  }
  return m
 }
+window.addEventListener('online',()=>{
+ for(const id of grouped()){
+  const x=links[id],ws=subscribed[id]
+  if(!/403|429|451|404/.test(x.note))x.next=Date.now()+Math.random()*700
+  if(ws&&!ws.ws)ws.retry=Date.now()+Math.random()*900
+ }
+ dirty=true
+})
 function pairKey(){return [state.asset,state.a,state.b].join(':')}
 function display(){
  const now=Date.now(),prices=snapshot(),asset=state.asset,active=grouped()
@@ -2022,17 +2134,17 @@ function display(){
  const rect=el.chartWrap.getBoundingClientRect()
  if(rect.width>0&&rect.top<innerHeight+180&&rect.bottom>=-180)renderChart()
  }
- let count=Object.keys(prices).length
+ const count=Object.keys(prices).length,streamCount=ready.filter(i=>activeQuote(i,asset,now)).length
  const leaders=best.filter(id=>links[id].ok>=2).slice(0,2)
  $('adopt').disabled=leaders.length!==2
  $('adopt').textContent=leaders.length===2?'Выбрать A/B · '+leaders.map(id=>EX_NAMES[id]).join(' + '):'Сравниваем каналы…'
  $('adopt').onclick=()=>{if(leaders.length===2){[state.a,state.b]=leaders;el.selectA.value=state.a;el.selectB.value=state.b;fixed=false;$('automatic').checked=true;renderWatchlist();updateWatchlistMetrics();tick()}}
- el.statusText.textContent=active.length?('Биржи '+count+'/'+active.length+' · '+asset+' на '+ready.length+' из '+active.length+(ready.length?'':' · проверяем подключение')):'Биржи выключены. Выбери площадки в фильтрах.'
+ el.statusText.textContent=active.length?('Биржи '+count+'/'+active.length+' · '+asset+' на '+ready.length+' из '+active.length+(ready.length?' · WS '+streamCount+' / REST '+(ready.length-streamCount):' · проверяем подключение')):'Биржи выключены. Выбери площадки в фильтрах.'
  el.dot.style.background=ready.length>=2?'var(--long)':count?'var(--neutral)':'var(--short)'
  if($('network').hidden)return
  $('quotes').textContent=ready.map(id=>EX_NAMES[id]+'  '+fmtPrice(prices[id][asset])).join('　 ·　 ')||'Нет свежих цен выбранного актива'
  if(!$('network').querySelector('details').open)return
- $('netrows').innerHTML=active.map(id=>{let x=links[id],ws=subscribed[id],v=socketData[id],w=v&&now-v.time<8000;return '<tr><td>'+EX_NAMES[id]+'</td><td>'+(w?'WS':prices[id]?.[asset]?'REST':'—')+'</td><td>'+fmtPrice(prices[id]?.[asset])+'</td><td>'+(x.running&&!x.n?'Запрос…':x.note.replace(/[<>]/g,''))+'</td><td>'+x.ok+'/'+x.n+'</td><td>'+(median(x.samples)||'—')+'</td><td>'+(ws?(w?'поток':ws.note==='поток'?'пауза':ws.note):'—')+'</td></tr>'}).join('')
+ $('netrows').innerHTML=active.map(id=>{let x=links[id],ws=subscribed[id],w=activeQuote(id,asset,now);return '<tr><td>'+EX_NAMES[id]+'</td><td>'+(w?(w.relay?'WS²':'WS'):prices[id]?.[asset]?'REST':'—')+'</td><td>'+fmtPrice(prices[id]?.[asset])+'</td><td>'+(x.running?'Запрос · '+quoteAge(x.started,now):x.note.replace(/[<>]/g,''))+'</td><td>'+x.ok+'/'+x.n+'</td><td>'+(median(x.samples)||'—')+'</td><td>'+(ws?(w?'поток':ws.retry?'Повтор '+Math.max(0,Math.ceil((ws.retry-now)/1000))+' с':ws.note==='поток'?'пауза':ws.note):'—')+'</td></tr>'}).join('')
 }
 function tick(){
  try{
@@ -2064,7 +2176,7 @@ $('netmode').textContent=local?'Локальный сервер':'Прямой �
 $('copyNet').onclick=async()=>{let msg=$('netmode').textContent+'\n'+el.statusText.textContent+'\n'+$('nettable').innerText+'\n'+$('compare').textContent
  $('logbox').hidden=false;$('logbox').value=msg;$('logbox').select()
  try{await navigator.clipboard.writeText(msg);$('copyNet').textContent='Скопировано'}catch{$('copyNet').textContent='Нажми Ctrl+C'}}
-setInterval(()=>{if(dirty||Date.now()-lastRender>1100)tick()},200)
+setInterval(()=>{if(dirty||Date.now()-lastRender>950)tick()},150)
 /* ============================================================
    EVENTS
    ============================================================ */
@@ -2213,7 +2325,7 @@ function obPlot(){
  else tip.textContent='Точек '+p.length+' · '+when(p.at(-1).t,true)
 }
 const obFees=new Map()
-let lastWSCheck=0,downSince=0,reserve=null,reserveAt=0,reserveNote='',lastSource='',recoverAt=0,waiting='',held=null
+let recoveryTimes=[],lastWSCheck=0,downSince=0,reserve=null,reserveAt=0,reserveNote='',lastSource='',recoverAt=0,waiting='',held=null
 const remembered=new Map()
 const oldest=d=>Math.min(...d.books.map(o=>o.ts))
 const validBook=d=>d?.books?.length===2&&d.books.every(o=>Date.now()-o.ts<=5000&&Date.now()-o.ts>=-1000)
@@ -2308,9 +2420,11 @@ function obSync(force=false){
  }
  if(!d.books){delay=/403|429|451/.test(d.error)?60000:6500;hold(d.error||'Нет ответа');return}
  if(!syncBook(d)){hold(d.error||'Снимки устарели или расходятся по времени');return}
+ if(obLast&&lastSource!=='Резерв REST'&&oldest(d)<oldest(obLast))return
  if(ws&&downSince){
-  if(!recoverAt||Date.now()-lastWSCheck>1000)recoverAt=Date.now();lastWSCheck=Date.now()
-  if(Date.now()-recoverAt<1200){if(!validBook(obLast))hold('Проверяем восстановление WS');return}
+  if(!recoverAt||Date.now()-lastWSCheck>1000){recoverAt=Date.now();recoveryTimes=d.books.map(o=>o.ts)}
+  lastWSCheck=Date.now()
+  if(Date.now()-recoverAt<1200||d.books.some((o,i)=>o.ts<=recoveryTimes[i])||(obLast&&oldest(d)<oldest(obLast))){if(!validBook(obLast))hold('Проверяем восстановление WS');return}
   stopReserve();downSince=recoverAt=0
  }
  acceptBook(d,ws?'WS':'REST')

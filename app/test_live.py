@@ -61,3 +61,34 @@ class Retry(unittest.IsolatedAsyncioTestCase):
             with self.assertRaises(asyncio.CancelledError):await h.run(key)
         self.assertEqual(len(calls),2)
         self.assertEqual(h.data[key][0],'WS')
+
+class QuoteRelay(unittest.TestCase):
+    def test_gate_last_not_mark(self):
+        msg={'channel':'futures.tickers','event':'update','time_ms':1234,
+             'result':[{'contract':'ETH_USDT','last':'10'},{'contract':'BTC_USDT','last':'11','mark_price':'99'}]}
+        self.assertEqual(live.ticker_value('gate','BTCUSDT',msg),('11',1234))
+        self.assertIsNone(live.ticker_value('gate','XRPUSDT',msg))
+
+    def test_bingx_symbol(self):
+        msg={'dataType':'BTC-USDT@ticker','data':{'s':'BTC-USDT','c':'11','E':1234}}
+        self.assertEqual(live.ticker_value('bingx','BTCUSDT',msg),('11',1234))
+        msg['data']['s']='ETH-USDT'
+        self.assertIsNone(live.ticker_value('bingx','BTCUSDT',msg))
+
+    def test_other_feeds(self):
+        messages={'bitget':dict(arg=dict(instId='BTCUSDT'),data=[dict(lastPr='11',ts=1234)]),
+                  'bybit':dict(topic='tickers.BTCUSDT',data=dict(lastPrice='11'),ts=1234),
+                  'binance':dict(e='aggTrade',s='BTCUSDT',p='11',T=1234),
+                  'okx':dict(arg=dict(instId='BTC-USDT-SWAP'),data=[dict(last='11',ts=1234)])}
+        for venue,msg in messages.items():
+            self.assertEqual(live.ticker_value(venue,'BTCUSDT',msg),('11',1234))
+            self.assertIsNone(live.ticker_value(venue,'ETHUSDT',msg))
+
+    def test_old_relay_data(self):
+        rows={'gate':('WS',dict(ts=live.now()-6000,price=10),None),
+              'okx':('WS',dict(ts=live.now(),price=11),None)}
+        with patch.object(live.quotes,'read',return_value=rows):
+            self.assertEqual(list(live.quote_snapshot('/quotes/BTCUSDT/gate,okx')),['okx'])
+
+    def test_invalid_venue(self):
+        with self.assertRaises(ValueError):live.quote_snapshot('/quotes/BTCUSDT/unknown')
