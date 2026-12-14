@@ -1,0 +1,63 @@
+import asyncio,unittest
+from unittest.mock import patch
+from decimal import Decimal as D
+import live
+from depth import Lot
+
+class Streams(unittest.TestCase):
+    def setUp(self):
+        self.lot=Lot(D('.001'),D('.001'),mult=D('.01'))
+        self.t=live.now()
+        self.a=self.book('binance')
+        self.b=self.book('bitget')
+    def book(self,id):
+        return live.normalize(id,'USDT',self.lot,self.t,[[100,60],[99,90]],[[101,10],[102,200]])
+    def result(self):
+        feeds={b['id']:('WS',b,self.lot) for b in (self.a,self.b)}
+        with patch.object(live.hub,'read',return_value=feeds):
+            return live.handle('/live/BTCUSDT/binance/bitget/base/1/0.01/0.02/bitget,binance')
+    def test_depth(self):
+        r=self.result()
+        self.assertEqual(r['calc']['buyB']['price'],D('101.9'))
+        self.assertEqual(r['calc']['sellA']['price'],D('99.6'))
+    def test_crossed(self):
+        with self.assertRaises(ValueError):live.normalize('gate','USDT',self.lot,self.t,[[102,1]],[[101,1]])
+    def test_duplicate(self):
+        with self.assertRaises(ValueError):live.normalize('gate','USDT',self.lot,self.t,[[100,1],[100,2]],[[101,1]])
+    def test_skew(self):
+        self.b['ts']-=2000
+        self.assertNotIn('calc',self.result())
+    def test_stale(self):
+        self.b['ts']-=5100
+        self.assertNotIn('books',self.result())
+    def test_quote(self):
+        self.b['quote']='USDC'
+        self.assertNotIn('calc',self.result())
+    def test_receive_time(self):
+        self.assertTrue(live.normalize('dydx','USDC',self.lot,None,[[100,1]],[[101,1]])['localTime'])
+    def test_unknown(self):
+        with self.assertRaises(ValueError):live.handle('/live/BTCUSDT/binance/bitget/base/1/0/0/binance,bitget,bad')
+    def test_adapters(self):
+        import ccxt.pro as pro
+        self.assertEqual(len(live.IDS),17)
+        for id in live.IDS.values():
+            if id!='bitunix':self.assertTrue(hasattr(getattr(pro,id),'watch_order_book'))
+
+class Retry(unittest.IsolatedAsyncioTestCase):
+    async def test_disconnect_and_recovery(self):
+        h=live.Hub()
+        key=('BTCUSDT','binance')
+        h.until[key]=1
+        calls=[]
+        async def fake(id,s,emit):
+            calls.append(id)
+            emit({'ts':live.now()},None)
+            if len(calls)==1:raise ConnectionError()
+            raise asyncio.CancelledError()
+        async def sleep(t):
+            self.assertIsNone(h.data[key][1])
+            self.assertIn('повтор',h.data[key][0])
+        with patch.object(live,'stream',fake),patch.object(asyncio,'sleep',sleep):
+            with self.assertRaises(asyncio.CancelledError):await h.run(key)
+        self.assertEqual(len(calls),2)
+        self.assertEqual(h.data[key][0],'WS')

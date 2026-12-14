@@ -1,0 +1,12 @@
+URLs = {'binance': 'https://fapi.binance.com/fapi/v1/depth?symbol=BTCUSDT&limit=100',
+ 'binancei': 'https://fapi.binance.com/fapi/v1/exchangeInfo',
+ 'bingx': 'https://open-api.bingx.com/openApi/swap/v2/quote/depth?symbol=BTC-USDT&limit=100',
+ 'bingxi': 'https://open-api.bingx.com/openApi/swap/v2/quote/contracts',
+ 'bitget': 'https://api.bitget.com/api/v2/mix/market/merge-depth?symbol=BTCUSDT&productType=USDT-FUTURES&precision=scale0&limit=100',
+ 'bitgeti': 'https://api.bitget.com/api/v2/mix/market/contracts?productType=USDT-FUTURES&symbol=BTCUSDT',
+ 'bybit': 'https://api.bybit.com/v5/market/orderbook?category=linear&symbol=BTCUSDT&limit=100',
+ 'bybiti': 'https://api.bybit.com/v5/market/instruments-info?category=linear&symbol=BTCUSDT',
+ 'gate': 'https://api.gateio.ws/api/v4/futures/usdt/order_book?contract=BTC_USDT&limit=100',
+ 'gatei': 'https://api.gateio.ws/api/v4/futures/usdt/contracts/BTC_USDT',
+ 'okx': 'https://www.okx.com/api/v5/market/books?instId=BTC-USDT-SWAP&sz=100',
+ 'okxi': 'https://www.okx.com/api/v5/public/instruments?instType=SWAP&instId=BTC-USDT-SWAP'}
