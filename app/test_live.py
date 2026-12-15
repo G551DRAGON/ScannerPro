@@ -180,3 +180,31 @@ class TileTests(unittest.TestCase):
         with patch.object(live,'ticker_stream',send):
             asyncio.run(live.quotes.connect('binance','FLOKIUSDT',lambda q,_:received.append(q['price'])))
         self.assertEqual(received,[D('0.00001377')])
+
+class FastChannels(unittest.TestCase):
+    def test_subscriptions(self):
+        for i in live.TICKERS:
+            if i!='binance':self.assertTrue(live.subscription(i,'BTCUSDT'),i)
+        self.assertEqual(live.subscription('kucoin','BTCUSDT')['symbol'],'XBTUSDTM')
+    def test_units_and_identity(self):
+        samples={
+            'phemex':dict(symbol='BTCUSDT',trades_p=[[1700000000000000000,'Buy','11','5']]),
+            'kucoin':dict(T='trade.FUTURES',d=dict(s='XBTUSDTM',M='1700000000000000000',p='11')),
+            'whitebit':dict(method='trades_update',params=['BTC_PERP',[dict(time=1700000000,price='11')]]),
+            'bitunix':dict(ch='ticker',symbol='BTCUSDT',ts=1700000000000,data=dict(s='BTCUSDT',la='11')),
+            'htx':dict(ch='market.BTC-USDT.detail',tick=dict(close='11'),ts=1700000000000),
+            'crypto':dict(result=dict(channel='ticker',instrument_name='BTCUSD-PERP',data=[dict(i='BTCUSD-PERP',a='11',t=1700000000000)])),
+            'deribit':dict(method='subscription',params=dict(data=dict(instrument_name='BTC-PERPETUAL',last_price='11',timestamp=1700000000000))),
+            'dydx':dict(channel='v4_markets',contents=dict(oraclePrices={'BTC-USD':dict(oraclePrice='11',effectiveAt='2023-11-14T22:13:20Z')})),
+            'weex':dict(s='BTCUSDT',e='trade',d=[dict(p='11',T=1700000000000),dict(p='10',T=1699999999000)])}
+        for venue,msg in samples.items():
+            with self.subTest(venue=venue):
+                self.assertEqual(live.ticker_value(venue,'BTCUSDT',msg),('11',1700000000000))
+                self.assertIsNone(live.ticker_value(venue,'ETHUSDT',msg))
+    def test_bbo(self):
+        msg=dict(channel='bbo',data=dict(coin='kFLOKI',time=55,bbo=[dict(px='0.012'),dict(px='0.014')]))
+        self.assertEqual(live.fast_value('hyperliquid','FLOKIUSDT',msg),(D('0.000013'),55))
+        msg['data']['bbo'].reverse()
+        self.assertIsNone(live.fast_value('hyperliquid','FLOKIUSDT',msg))
+    def test_acks(self):
+        for i in live.TICKERS:self.assertIsNone(live.ticker_value(i,'BTCUSDT',dict(result=True,id=1)))

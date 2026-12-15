@@ -51,11 +51,11 @@ TILE_URLS={
     'deribit':'https://www.deribit.com/api/v2/public/get_book_summary_by_currency?currency=BTC&kind=future',
     'whitebit':'https://whitebit.com/api/v4/public/futures',
     'weex':'https://api-contract.weex.com/capi/v2/market/tickers',
-    'phemex':'https://api.phemex.com/md/v1/ticker/24hr/all',
+    'phemex':'https://api.phemex.com/md/v2/ticker/24hr/all',
     'hyperliquid':'https://api.hyperliquid.xyz/info',
     'dydx':'https://indexer.dydx.trade/v4/perpetualMarkets',
     'jupiter':'https://perps-api.jup.ag/v1/prices',
-    'gmx':'https://api.gmx.io/prices',
+    'gmx':'https://arbitrum-api.gmxinfra.io/prices/tickers',
     'raydium':'https://api.raydium.io/v2/main/pairs',
 }
 

@@ -84,6 +84,7 @@ async def stream(id,s,emit):
 def reason(e):
     if isinstance(e,ValueError):return str(e)[:60]
     if isinstance(e,asyncio.TimeoutError):return 'Тайм-аут'
+    if getattr(e,'status',None):return 'HTTP '+str(e.status)
     for status in ('403','429','451'):
         if status in str(e):return 'HTTP '+status
     return type(e).__name__
@@ -181,12 +182,83 @@ TICKERS={
     'bitget':'wss://ws.bitget.com/v2/ws/public',
     'binance':'wss://fstream.binance.com/market/ws/'
 }
+# Lightweight public streams, with no REST market discovery on startup.
+TICKERS.update({
+    'bitunix':'wss://fapi.bitunix.com/public/',
+    'whitebit':'wss://api.whitebit.com/ws',
+    'htx':'wss://api.hbdm.com/linear-swap-ws',
+    'phemex':'wss://ws.phemex.com',
+    'kucoin':'wss://x-push-futures.kucoin.com',
+    'weex':'wss://ws-contract.weex.com/v3/ws/public',
+    'deribit':'wss://www.deribit.com/ws/api/v2',
+    'crypto':'wss://stream.crypto.com/exchange/v1/market',
+    'dydx':'wss://indexer.dydx.trade/v4/ws',
+    'hyperliquid':'wss://api.hyperliquid.xyz/ws'
+})
+
+def kucoin_code(base):
+    return ('XBT' if base=='BTC' else base)+'USDTM'
+
+def hyper_code(base):
+    return 'k'+base if base in ('FLOKI','PEPE','SHIB','BONK') else base
+
+def fast_subscription(id,s):
+    base=s[:-4]
+    if id=='dydx':return dict(type='subscribe',channel='v4_markets')
+    if id=='htx':return {'sub':'market.'+base+'-USDT.detail','id':'1'}
+    if id=='bitunix':return dict(op='subscribe',args=[dict(symbol=s,ch='ticker')])
+    if id=='crypto':return dict(id=1,method='subscribe',params={'channels':['ticker.'+base+'USD-PERP']})
+    if id=='whitebit':return dict(id=1,method='trades_subscribe',params=[base+'_PERP'])
+    if id=='weex':return dict(method='SUBSCRIBE',params=[s+'@trade'],id=1)
+    if id=='phemex':return dict(id=1,method='trade_p.subscribe',params=[s])
+    if id=='deribit':return dict(jsonrpc='2.0',id=1,method='public/subscribe',params={'channels':['ticker.'+base+'-PERPETUAL.100ms']})
+    if id=='kucoin':return dict(id='1',action='subscribe',channel='trade',tradeType='FUTURES',symbol=kucoin_code(base))
+    if id=='hyperliquid':return dict(method='subscribe',subscription={'type':'bbo','coin':hyper_code(base)})
+
+def fast_value(id,s,j):
+    base=s[:-4]
+    if id=='dydx' and j.get('channel')=='v4_markets':
+        from datetime import datetime
+        row=j.get('contents',{}).get('oraclePrices',{}).get(base+'-USD')
+        if row and row.get('effectiveAt'):
+            return row['oraclePrice'],int(datetime.fromisoformat(row['effectiveAt']).timestamp()*1000)
+    if id=='htx' and j.get('ch')=='market.'+base+'-USDT.detail':
+        return j['tick']['close'],j['ts']
+    if id=='bitunix' and j.get('ch')=='ticker' and j.get('symbol')==s and j['data']['s']==s:
+        return j['data']['la'],j['ts']
+    if id=='whitebit' and j.get('method')=='trades_update' and j['params'][0]==base+'_PERP' and j['params'][1]:
+        t=max(j['params'][1],key=lambda t:dec(t['time']))
+        return t['price'],int(dec(t['time'])*1000)
+    if id=='weex' and j.get('s')==s and j.get('e') in ('trade','tradeSnapshot') and j.get('d'):
+        t=max(j['d'],key=lambda t:int(t['T']))
+        return t['p'],t['T']
+    if id=='phemex' and j.get('symbol')==s and j.get('trades_p'):
+        t=max(j['trades_p'],key=lambda t:int(t[0]))
+        return t[2],int(t[0])//1000000
+    if id=='crypto' and isinstance(j.get('result'),dict):
+        r=j['result']
+        if r.get('channel')=='ticker' and r.get('instrument_name')==base+'USD-PERP' and r.get('data'):
+            t=r['data'][0]
+            if t['i']==base+'USD-PERP':return t['a'],t['t']
+    if id=='deribit' and j.get('method')=='subscription':
+        t=j['params']['data']
+        if t.get('instrument_name')==base+'-PERPETUAL':return t['last_price'],t['timestamp']
+    if id=='kucoin' and j.get('T')=='trade.FUTURES' and j['d'].get('s')==kucoin_code(base):
+        return j['d']['p'],int(j['d']['M'])//1000000
+    if id=='hyperliquid' and j.get('channel')=='bbo':
+        t=j['data']
+        if t['coin']!=hyper_code(base) or not all(t['bbo']):return
+        bid,ask=[dec(x['px']) for x in t['bbo']]
+        if 0<bid<ask:return (bid+ask)/(2000 if t['coin']!=base else 2),t['time']
+
 def subscription(id,s):
     if id=='gate':return dict(time=int(time.time()),channel='futures.tickers',event='subscribe',payload=[s[:-4]+'_USDT'])
     if id=='bingx':return dict(id='scanner',reqType='sub',dataType=s[:-4]+'-USDT@ticker')
     if id=='bybit':return dict(op='subscribe',args=['tickers.'+s])
     if id=='okx':return dict(op='subscribe',args=[dict(channel='tickers',instId=s[:-4]+'-USDT-SWAP')])
     if id=='bitget':return dict(op='subscribe',args=[dict(channel='ticker',instType='USDT-FUTURES',instId=s)])
+
+    return fast_subscription(id,s)
 
 def ticker_value(id,s,j):
     base=s[:-4]
@@ -202,17 +274,31 @@ def ticker_value(id,s,j):
         row=j['data'][0]
         return row['last' if id=='okx' else 'lastPr'],row.get('ts') or j['ts']
 
+    return fast_value(id,s,j)
+
 async def ticker_stream(id,s,emit):
     import aiohttp,json,zlib
     url=TICKERS[id]+(s.lower()+'@aggTrade' if id=='binance' else '')
     async with aiohttp.ClientSession(trust_env=True,timeout=aiohttp.ClientTimeout(total=None,connect=10,sock_connect=10)) as session:
         async with session.ws_connect(url,heartbeat=15,max_msg_size=262144) as ws:
             sub=subscription(id,s)
+            if id=="crypto":await asyncio.sleep(1)
             if sub:await ws.send_json(sub)
             last=time.monotonic()
             stamp=0
+            next_ping=last+8
             while True:
-                msg=await ws.receive(timeout=20)
+                if time.monotonic()>=next_ping:
+                    if id=='bitunix':await ws.send_json(dict(op='ping',ping=int(time.time())))
+                    elif id=='kucoin':await ws.send_json(dict(id=str(now()),type='ping'))
+                    elif id=='phemex':await ws.send_json(dict(id=2,method='server.ping',params=[]))
+                    elif id=='whitebit':await ws.send_json(dict(id=2,method='ping',params=[]))
+                    elif id in ('okx','bitget'):await ws.send_str('ping')
+                    elif id=='bybit':await ws.send_json(dict(op='ping'))
+                    next_ping=time.monotonic()+8
+                if time.monotonic()-last>25:raise asyncio.TimeoutError()
+                try:msg=await ws.receive(timeout=8)
+                except asyncio.TimeoutError:continue
                 if time.monotonic()-last>25:raise asyncio.TimeoutError()
                 if msg.type==aiohttp.WSMsgType.BINARY:
                     raw=zlib.decompressobj(31).decompress(msg.data,262144).decode()
@@ -222,7 +308,20 @@ async def ticker_stream(id,s,emit):
                     await ws.send_str('Pong')
                     continue
                 if raw=='pong':continue
-                tick=ticker_value(id,s,json.loads(raw))
+                if raw=='ping':
+                    await ws.send_str('pong')
+                    continue
+                j=json.loads(raw)
+                if not isinstance(j,dict):continue
+                if id=='htx' and 'ping' in j:
+                    await ws.send_json(dict(pong=j['ping']))
+                    continue
+                if id=='crypto' and j.get('method')=='public/heartbeat':
+                    await ws.send_json(dict(id=j['id'],method='public/respond-heartbeat'))
+                    continue
+                if j.get('error') or j.get('event')=='error' or j.get('status')=='error':
+                    raise ValueError('Ошибка подписки')
+                tick=ticker_value(id,s,j)
                 if not tick:continue
                 value,ts=dec(tick[0]),int(tick[1])
                 if value<=0 or ts<stamp or not -1000<=now()-ts<5000:continue
@@ -268,8 +367,8 @@ def channels(path):
 
 class QuoteHub(Hub):
     async def connect(self,id,s,emit):
-        if id in EXTRA:return await trade_stream(id,s,emit)
-        factor=1000 if s=='FLOKIUSDT' and id in ('binance','bybit') else 1
+        if id in EXTRA and id not in TICKERS:return await trade_stream(id,s,emit)
+        factor=1000 if s=='FLOKIUSDT' and id in ('binance','bybit','bitunix') else 1
         wire='1000'+s if factor==1000 else s
         def receive(q,_):
             emit(dict(ts=q['ts'],price=q['price']/factor),None)
