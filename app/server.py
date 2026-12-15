@@ -155,9 +155,10 @@ class Viewer(BaseHTTPRequestHandler):
             try:data=tiles.snapshot(self.path)
             except ValueError:return self.send_error(400)
             code,status,mime=200,'ok','application/json'
-        elif self.path.startswith(('/depth/','/live/','/quotes/','/channels/','/radar/','/history/')) and self.headers.get('X-Scanner')=='1':
+        elif self.path.startswith(('/catalog/','/depth/','/live/','/quotes/','/channels/','/radar/','/history/')) and self.headers.get('X-Scanner')=='1':
             try:
-                if self.path.startswith('/radar/'):result=live.radar(self.path)
+                if self.path.startswith('/catalog/'):result=live.catalog.read(self.path)
+                elif self.path.startswith('/radar/'):result=live.radar(self.path)
                 elif self.path.startswith('/history/'):result=live.read_history(self.path)
                 elif self.path.startswith('/channels/'):result=live.channels(self.path)
                 elif self.path.startswith('/quotes/'):result=live.quote_snapshot(self.path)

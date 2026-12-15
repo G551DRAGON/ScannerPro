@@ -506,3 +506,99 @@ def radar(path):
     try:archive.record(records,t)
     except (OSError,sqlite3.Error):out['historyError']=True
     return out
+
+# A single bounded sweep across all local tabs. Active WS subscriptions are independent.
+class Catalog:
+    ids=('bybit','okx','bingx','bitunix')
+    def __init__(self):
+        from concurrent.futures import ThreadPoolExecutor
+        self.pool=ThreadPoolExecutor(max_workers=4)
+        self.lock=threading.Lock()
+        self.next=0
+        self.clients={}
+        self.meta={}
+        self.cool={}
+        self.fail={}
+    def get(self,i,url):
+        import requests
+        if i not in self.clients:self.clients[i]=requests.Session()
+        r=self.clients[i].get(url,timeout=(5,12),allow_redirects=False)
+        if r.status_code!=200:raise ValueError('HTTP '+str(r.status_code))
+        return r.json()
+    def book(self,i,s):
+        from depth import specification,parse,URLs
+        if time.monotonic()<self.cool.get(i,0):return 'Пауза после ошибки'
+        try:
+            if time.monotonic()>=self.meta.get(i,(0,))[0]:
+                url={'bybit':'https://api.bybit.com/v5/market/instruments-info?category=linear&limit=1000',
+                     'okx':'https://www.okx.com/api/v5/public/instruments?instType=SWAP',
+                     'bitunix':'https://fapi.bitunix.com/api/v1/futures/market/trading_pairs',
+                     'bingx':URLs['bingxi']}[i]
+                info=self.get(i,url)
+                if i=='bybit':
+                    from urllib.parse import quote
+                    cursor=info['result'].get('nextPageCursor')
+                    for _ in range(4):
+                        if not cursor:break
+                        page=self.get(i,url+'&cursor='+quote(cursor,safe=''))['result']
+                        info['result']['list'].extend(page['list'])
+                        cursor=page.get('nextPageCursor')
+                need(info['result']['list'] if i=='bybit' else info['data'],'Нет спецификаций')
+                self.meta[i]=(time.monotonic()+1800,info)
+            info=self.meta[i][1]
+            if i=='bitunix':
+                m=next((m for m in info['data'] if m['symbol']==s and m['symbolStatus']=='OPEN'),None)
+                if not m:return 'Нет контракта'
+                lot=Lot(D(1).scaleb(-int(m['basePrecision'])),dec(m['minTradeVolume']),maximum=dec(m['maxMarketOrderVolume']))
+                start=now()
+                d=self.get(i,'https://fapi.bitunix.com/api/v1/futures/market/depth?symbol='+s+'&limit=50')['data']
+                # This endpoint has no exchange timestamp. Use request start conservatively.
+                x=normalize(i,'USDT',lot,start,d['bids'],d['asks'])
+                x['localTime']=True
+            else:
+                try:lot=specification(i,s,info)
+                except ValueError as e:return str(e)
+                x=parse(i,s,self.get(i,URLs[i].replace('BTC',s[:-4])),lot)
+            self.fail[i]=0
+            return x,lot
+        except Exception as e:
+            msg=reason(e)
+            self.fail[i]=self.fail.get(i,0)+1
+            self.cool[i]=time.monotonic()+(120 if msg in ('HTTP 429','HTTP 403','HTTP 451') else min(60,2**min(6,self.fail[i])))
+            return msg
+    def read(self,path):
+        _,_,s,venues,amount,band,buffer=path.split('/')
+        ids=venues.split(',')
+        need(re.fullmatch('[A-Z0-9]{1,28}USDT',s) and 2<=len(ids)==len(set(ids)) and set(ids)<=set(self.ids),'Проверь площадки и тикер')
+        need(re.fullmatch(r'[0-9]{1,12}(?:\.[0-9]{1,12})?',amount) and dec(amount)>0 and band in ('5','10','20','50','100') and buffer in ('0','1','2'),'Проверь условия')
+        if not self.lock.acquire(False):return dict(wait=True)
+        try:
+            if self.next>time.monotonic():return dict(wait=True)
+            self.next=time.monotonic()+1.2
+            jobs={i:self.pool.submit(self.book,i,s) for i in ids}
+            return self.compare({i:f.result() for i,f in jobs.items()},dec(amount),int(band),int(buffer))
+        finally:self.lock.release()
+    @staticmethod
+    def compare(data,size,band,buffer):
+        t=now()
+        feeds={};fresh={};pairs=[]
+        for i,v in data.items():
+            if isinstance(v,str):feeds[i]=v
+            elif -1000<=t-v[0]['ts']<=5000:
+                fresh[i]=(v[0],v[1],curves(v[0]))
+                feeds[i]='OK*' if v[0].get('localTime') else 'OK'
+            else:feeds[i]='Устарел'
+        for i,(a,la,ca) in fresh.items():
+            for j,(b,lb,cb) in fresh.items():
+                if i==j:continue
+                try:verify(a,b,t)
+                except ValueError:continue
+                try:
+                    c=assess(ca,cb,la,lb,D(0),D(0),D(0),size,'usdt')
+                    cap=c['bands'][band][buffer]
+                    ok=cap['ok'] and c['fillPct']>=95
+                    msg='' if ok else 'Шаг лота' if c['fillPct']<95 else 'Мало глубины в диапазоне'
+                except ValueError as e:ok=False;msg=str(e)
+                pairs.append(dict(a=i,b=j,ok=ok,reason=msg,ts=min(a['ts'],b['ts'])))
+        return dict(time=t,feeds=feeds,pairs=pairs)
+catalog=Catalog()

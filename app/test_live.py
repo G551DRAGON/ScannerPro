@@ -249,3 +249,35 @@ class TileReliability(unittest.TestCase):
         r=io.BytesIO(gzip.compress(b'123456'))
         r.headers={'Content-Encoding':'gzip'}
         self.assertEqual(server.read_json_body(r,4),b'12345')
+
+class CatalogTests(unittest.TestCase):
+    def setUp(self):
+        self.t=live.now()
+        self.lot=Lot(D('.1'),D('.1'))
+        self.data={i:(live.normalize(i,'USDT',self.lot,self.t,[[99,10]],[[100,10]]),self.lot) for i in ('okx','bingx')}
+    def pairs(self,buffer=1):
+        with patch.object(live,'now',return_value=self.t):
+            return live.Catalog.compare(self.data,D('100'),10,buffer)['pairs']
+    def test_roundtrip(self):
+        self.assertEqual([x['ok'] for x in self.pairs()],[True,True])
+        self.data['okx'][0]['asks']=[(D(100),D('1.1'))]
+        self.assertEqual([x['ok'] for x in self.pairs()],[False,False])
+        self.assertTrue(all(x['ok'] for x in self.pairs(0)))
+    def test_thin(self):
+        self.data['bingx'][0]['bids']=[(D(99),D('.1'))]
+        self.assertEqual([x['ok'] for x in self.pairs()],[False,False])
+    def test_no_rating_on_error_or_skew(self):
+        for age in [1501,5001]:
+            self.data['okx'][0]['ts']=self.t-age
+            self.assertEqual(self.pairs(),[])
+        self.data['okx']='HTTP 403'
+        self.assertEqual(self.pairs(),[])
+    def test_inputs(self):
+        for bad in ['BTCUSDT/okx,okx/1/10/1','BTCUSDT/okx,unknown/1/10/1','BTCUSDT/okx,bingx/1/9/1','BTCUSDT/okx,bingx/0/10/1']:
+            with self.assertRaises(ValueError):live.catalog.read('/catalog/'+bad)
+    def test_bounded(self):
+        c=live.Catalog()
+        with patch.object(c,'book',side_effect=lambda i,s:self.data[i]):
+            path='/catalog/BTCUSDT/okx,bingx/100/10/1'
+            self.assertEqual(len(c.read(path)['pairs']),2)
+            self.assertTrue(c.read(path)['wait'])

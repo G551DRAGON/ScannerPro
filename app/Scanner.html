@@ -515,8 +515,54 @@ body,.watch-btn,.ex-btn{transition:none}.watch-slot.empty .watch-btn{background:
 #histStats{margin-left:auto}#obGraph{height:225px}
 #rdPick{border:1px solid var(--line);border-radius:9px;padding:10px;margin-bottom:12px;font:13px/1.6 system-ui;overflow-wrap:anywhere}
 @media(max-width:600px){#rdTable td,#rdTable th{padding:8px 6px;font-size:12px}#rdTable button{padding:2px}#rdTools #rdAssets{width:148px}#rdTime,#histStats{margin-left:0}}
-</style></head>
+</style><style>
+.wrap .top{padding:10px 0}.brand h1{font-size:20px}.wrap .logo{width:39px;height:39px}
+.wrap #jump{padding:0 0 8px;gap:3px}.wrap #jump button{min-height:28px;padding:4px 8px;font-size:12px}
+.wrap .desk{padding:11px 14px;align-items:center;gap:7px}.desk .pick{display:flex;align-items:center;justify-content:space-between;gap:10px;flex:1;min-width:125px;text-align:left;background:var(--card-2)}
+.pick span{font-size:11px;color:var(--muted);font-weight:500}.pick strong{color:var(--text);font-size:14px}.pick:after{content:"⌄";color:var(--muted)}
+.desk .deskPct{flex:0 1 112px;text-align:center;gap:0}.desk .deskPct b{line-height:24px;font-size:17px}
+#workControls{display:flex;gap:10px;align-items:center;font:12px system-ui;color:var(--muted);margin:8px 0 12px;flex-wrap:wrap}
+#workControls select,#workControls button,.panel input,.panel select,#sweep input[type=search],#sweep select{font:600 13px system-ui;color:var(--text);background:var(--card-2);border:1px solid var(--line);border-radius:8px;padding:7px 10px}
+#workControls button{cursor:pointer}#workControls #resetBoard{margin-left:auto;background:transparent}#split{width:115px;accent-color:var(--accent)}
+#board{display:grid;grid-template-columns:minmax(0,var(--first)) minmax(0,var(--second));column-gap:var(--gap);align-items:stretch}
+#board[data-layout="3"]{grid-template-columns:repeat(3,minmax(0,1fr))}
+#board[data-layout="1"]{grid-template-columns:1fr}
+.lane{min-width:0;container-type:inline-size}
+.lane:is([data-lane=top],[data-lane=bottom]){grid-column:1/-1}
+.moving .lane{min-height:64px;border:1px dashed var(--accent);border-radius:10px;padding:4px}
+.moving .lane:empty:before{content:attr(data-label);display:block;text-align:center;color:var(--accent);padding:16px}
+#board .heldCard{opacity:.42}.dropMark{box-shadow:0 -4px 0 var(--accent)!important}.dropEnd{box-shadow:inset 0 -4px 0 var(--accent)}
+#board .card-head{gap:9px;padding:10px 12px}.card-head .card-title{flex:1;min-width:0}
+.grip{display:grid;place-items:center;cursor:grab;color:var(--muted);background:none;border:0;padding:2px 3px}
+.grip:hover{color:var(--accent);background:var(--shade);border-radius:5px}
+#board .card-body{overflow-x:auto}#board .venue{padding:10px}#board .venue svg{height:27px}
+#board #tiles{max-height:440px;overflow:auto;scrollbar-width:thin;grid-template-columns:repeat(auto-fit,minmax(min(204px,100%),1fr))}
+#board .watch-grid{grid-template-columns:repeat(auto-fit,minmax(min(255px,100%),1fr))}
+#board .card-sub{overflow-wrap:anywhere}
+.panel{padding:18px;border:1px solid var(--line);background:var(--card);color:var(--text);margin:auto;width:min(540px,94vw);max-height:88dvh;border-radius:16px;box-shadow:0 18px 70px #0006}
+.panel::backdrop{background:#040919ad}.panel header{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px}
+#moveOptions{display:grid;gap:8px}#moveBox{width:min(360px,92vw)}
+.panel .uiBtn:disabled{opacity:.5}.panel input[type=search]{width:100%;padding:12px;font-size:16px}
+#pickList{max-height:44dvh;overflow:auto;margin-top:8px;scrollbar-width:thin}
+#pickList button{width:100%;display:flex;justify-content:space-between;align-items:center;gap:10px;border:none;border-bottom:1px solid var(--line);padding:12px;background:none;color:var(--text);font:600 14px system-ui;cursor:pointer}
+#pickList button:hover,#pickList button:focus-visible,#pickList button.current{background:var(--shade);color:var(--accent)}
+#pickList small{font-weight:400;color:var(--muted)}.panel footer{display:flex;align-items:center;justify-content:space-between;margin-top:12px}
+#pickOptions{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
+@container(max-width:680px){#board .arb-item{grid-template-columns:1fr 1fr;gap:6px}#board .arb-arrow{display:none}#board .arb-profit{grid-column:1/-1;text-align:left}#board .arb-badge{grid-column:1/-1}.signal-body{grid-template-columns:1fr}.vtools .hint{display:none}.card-head .card-sub{display:none}}
+@container(max-width:1120px){#board[data-layout="3"]{grid-template-columns:1fr 1fr}#board [data-lane=extra]{grid-column:1/-1}}
+@container(max-width:820px){#board[data-layout]{grid-template-columns:minmax(0,1fr)}#split,#workControls small{display:none}.wrap .top{position:static}.desk .pick{min-width:115px}.desk #assetBtn span{display:none}}
+.moving [data-lane=top]:empty{margin-top:-64px;background:var(--card);position:relative;z-index:4}.moving .lane:not(:empty){border:none;padding:0;outline:1px dashed var(--accent)}
+#board [data-card=chart] #chartWrap{height:320px}
+#board .arb-item[data-verified]{cursor:pointer}
+#sweepTable{width:100%;white-space:nowrap;border-collapse:collapse;font:13px system-ui;text-align:right}#sweepTable :is(th,td){padding:7px;border-bottom:1px solid var(--line)}#sweepTable th{position:sticky;top:0;background:var(--card-2);color:var(--muted);font-size:12px}#sweepTable tr>:nth-child(-n+2){text-align:left}#sweepTable small{display:block;color:var(--muted)}#sweepTable tbody tr:hover{cursor:pointer;background:var(--shade)}#sweepVenues{justify-content:flex-start;gap:12px}#sweepLog{overflow-wrap:anywhere}
+</style>
+</head>
 <body>
+<dialog class="panel" id="picker"><header><b id="pickTitle"></b><form method="dialog"><button class="uiBtn">Закрыть</button></form></header>
+<input type="search" id="pickQuery" aria-label="Поиск" autocomplete="off">
+<div id="pickOptions"><select id="pickGroup" aria-label="Группа"></select><button class="uiBtn" id="pickAll">Все 20</button><button class="uiBtn" id="pickNone">Снять все</button></div>
+<div id="pickList"></div><footer><small id="pickSummary"></small><button class="uiBtn hot" id="pickApply">Применить</button></footer></dialog>
+<dialog class="panel" id="moveBox"><header><b id="moveTitle"></b><form method="dialog"><button class="uiBtn">Закрыть</button></form></header><div id="moveOptions"></div></dialog>
 <aside id="skin" hidden aria-label="Внешний вид">
 <div class="bar"><h2>Внешний вид</h2><button class="uiBtn" id="closeSkin" aria-label="Закрыть">✕</button></div>
 <small id="skinStatus" role="status">Изменения сохраняются в этом браузере</small>
@@ -539,7 +585,7 @@ body,.watch-btn,.ex-btn{transition:none}.watch-slot.empty .watch-btn{background:
   <div class="brand">
     <div class="logo"><svg width="30" height="30" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 23 13 8 20 20 28 7M4 13l6 10h13"/></svg></div>
     <div>
-      <h1>Скринер спредов</h1>
+      <h1>ScannerPro</h1>
       <p><span id="catalog"></span></p>
     </div>
   </div>
@@ -565,12 +611,16 @@ body,.watch-btn,.ex-btn{transition:none}.watch-slot.empty .watch-btn{background:
 <p id="compare" class="noteUI" style="margin-top:10px"></p><textarea id="logbox" hidden readonly style="width:100%" rows="5"></textarea>
 <div style="overflow:auto"><table id="nettable" style="width:100%;text-align:left;white-space:nowrap;font-size:13px;border-spacing:9px"><thead><tr><th>Биржа</th><th>Канал</th><th>Цена</th><th>REST</th><th>Успехи</th><th>мс</th><th>WebSocket</th><th>С ценой</th></tr></thead><tbody id="netrows"></tbody></table></div></details></div><nav id="jump" aria-label="Перейти к разделу"></nav><div id="toast" hidden role="status"></div>
 <div class="desk">
-<div class="deskAsset"><span>Поиск / Каталог</span><div><input id="assetInput" type="text" list="fastList" autocomplete="off" placeholder="BTC или ETH" aria-label="Поиск актива" title="Поиск по клавише /"><datalist id="fastList"></datalist><select id="assetSelect" aria-label="Каталог активов" title="Все активы"></select></div></div>
-<label>Биржа A<select id="selectA"></select></label><button class="uiBtn" id="swapQuick" title="Поменять биржи местами">⇄</button>
-<label>Биржа B<select id="selectB"></select></label>
+<button class="uiBtn pick" id="assetBtn" title="Поиск актива · / или Ctrl+K"><span>Актив</span><strong></strong></button>
+<button class="uiBtn pick" id="venuesBtn"><strong></strong></button>
+<button class="uiBtn pick" id="aBtn"><span>A</span><strong></strong></button>
+<div style="display:none"><div class="deskAsset"><span>Поиск / Каталог</span><div><input id="assetInput" type="text" list="fastList" autocomplete="off" placeholder="BTC или ETH" aria-label="Поиск актива" title="Поиск по клавише /"><datalist id="fastList"></datalist><select id="assetSelect" aria-label="Каталог активов" title="Все активы"></select></div></div>
+<label>Биржа A<select id="selectA"></select></label></div><button class="uiBtn" id="swapQuick" title="Поменять биржи местами">⇄</button>
+<button class="uiBtn pick" id="bBtn"><span>B</span><strong></strong></button><select style="display:none" id="selectB"></select>
 <div class="deskPct"><span title="По последним доступным ценам">A − B · Last</span><b id="pairNow">—</b></div>
 <button class="uiBtn" id="watchQuick">＋ Наблюдать</button><button class="uiBtn hot" id="rdGo">Поиск VWAP</button><button class="uiBtn" id="obGo">Стаканы</button><button class="uiBtn" id="chartQuick">График ↗︎</button>
 </div>
+<div id="workControls"><select id="layout" aria-label="Раскладка"><option value="1">Одна колонка</option><option value="2">Две колонки</option><option value="3">Три колонки</option></select><input id="split" type="range" min="32" max="68" aria-label="Ширина левой колонки" title="Ширина левой колонки"><small>Перетащи блок за ⠿ или нажми на него для перемещения</small><button id="resetBoard">Сбросить раскладку</button></div><main id="board"></main>
 <!-- WATCHLIST -->
 <div class="card watch-card" data-card="watchlist">
   <div class="card-head" data-collapse="watchlist">
@@ -646,7 +696,7 @@ body,.watch-btn,.ex-btn{transition:none}.watch-slot.empty .watch-btn{background:
     <button class="collapse-btn" type="button">▼</button>
   </div>
   <div class="card-body">
-<div class="vtools"><input type="search" placeholder="Поиск биржи" aria-label="Поиск биржи" id="vSearch"><select id="vSort" aria-label="Сортировка"><option value="fixed">По умолчанию</option><option value="price">Сначала дороже</option><option value="low">Сначала дешевле</option><option value="deviation">По отклонению</option></select><label class="chk"><input type="checkbox" id="pinsOnly">★ Закреплённые</label><span class="hint">WS² — поток через локальный сервер · нажми цену для копирования</span></div><div class="tiles" id="tiles"><div class="tile" style="opacity:.5"><span class="t-name">Загрузка…</span></div></div>
+<div class="vtools"><input type="search" placeholder="Фильтр плиток" aria-label="Поиск биржи" id="vSearch"><select id="vSort" aria-label="Сортировка"><option value="fixed">По умолчанию</option><option value="custom">Мой порядок</option><option value="price">Сначала дороже</option><option value="low">Сначала дешевле</option><option value="deviation">По отклонению</option></select><label class="chk"><input type="checkbox" id="pinsOnly">★ Закреплённые</label><span class="hint">Перетащи название биржи · нажми цену для копирования</span></div><div class="tiles" id="tiles"><div class="tile" style="opacity:.5"><span class="t-name">Загрузка…</span></div></div>
   </div>
 </div>
 
@@ -690,11 +740,26 @@ body,.watch-btn,.ex-btn{transition:none}.watch-slot.empty .watch-btn{background:
   </div>
 </div>
 
+<div class="card" data-card="sweep" id="sweep">
+ <div class="card-head" data-collapse="sweep"><h3 class="card-title"><span class="sectionNo"></span>Ликвидность каталога <span class="badge" id="sweepCount"></span></h3><button class="collapse-btn">▼</button></div>
+ <div class="card-body">
+  <div class="rdBand"><button class="uiBtn hot" id="sweepToggle">Пауза</button><button class="uiBtn" id="sweepSettings">Условия VWAP</button><span class="noteUI" id="sweepLimits"></span></div>
+  <div class="rdBand" id="sweepVenues"></div>
+  <progress id="sweepProgress" style="width:100%;height:6px;accent-color:var(--accent)"></progress>
+  <p id="sweepState" class="noteUI"></p>
+  <div class="rdBand"><input style="width:min(190px,100%)" type="search" id="sweepFind" aria-label="Поиск по рейтингу" placeholder="Тикер или биржа"><select id="sweepSort" aria-label="Сортировка рейтинга"><option value="15">Рейтинг · 15 мин</option><option value="5">Рейтинг · 5 мин</option><option value="60">Рейтинг · 60 мин</option><option value="0">Сначала свежие</option></select></div>
+  <div style="max-height:340px;overflow:auto"><table id="sweepTable"><thead><tr><th>Актив</th><th>Шорт / Лонг</th><th>5 мин</th><th>15 мин</th><th>60 мин</th><th>Замер</th></tr></thead><tbody id="sweepRows"></tbody></table><p id="sweepEmpty" class="noteUI">Пока нет синхронных снимков.</p></div>
+  <div class="rdBand"><button class="uiBtn" id="prevSweep">←</button><small id="pageSweep"></small><button class="uiBtn" id="nextSweep">→</button></div><details class="rdDetails"><summary>Как читать рейтинг и пропуски</summary>
+   Доля успешных проверок объёма по каждой паре. Под процентом указаны успешные и все валидные замеры. Один замер ещё не показывает стабильность. Нажми строку для повторной проверки в стаканах. Рейтинг не учитывает прибыль. При смене бюджета или условий рейтинг собирается заново. Обход работает при видимом окне, пока блок не скрыт в настройках. Для Bitunix (*) используется время начала запроса.
+   <p id="sweepLog"></p>
+  </details>
+ </div>
+</div>
 <div class="card" data-card="radar">
  <div class="card-head" data-collapse="radar"><h3 class="card-title"><span class="sectionNo"></span> Поиск по стаканам <span class="card-sub">Фьючерсы · VWAP</span></h3><button class="collapse-btn">▼</button></div>
  <div class="card-body">
   <div class="obTools" id="rdTools">
-   <label>До 3 тикеров<input id="rdAssets" maxlength="80" placeholder="Текущая монета" autocomplete="off"></label>
+   <label>До 3 тикеров<input id="rdAssets" title="Список для VWAP. Выбор актива сверху возвращает поиск к одной монете." maxlength="80" placeholder="Текущая монета" autocomplete="off"></label>
    <label>Бюджет на B<input id="rdBudget" type="number" step="any" min="0" value="1000"></label>
    <label>Цель выхода, %<input id="rdGoal" type="number" min="-20" max="20" step="0.05" value="0"></label>
    <label>От лучшей цены<select id="liqBand"><option value="5">0,05%</option><option value="10" selected>0,10%</option><option value="20">0,20%</option><option value="50">0,50%</option><option value="100">1,00%</option></select></label>
@@ -1582,6 +1647,11 @@ function scanAllAssets(prices,partial=false){
  }
  state.allAssetsScan=out
 }
+let tileSequence=EX_IDS.slice(),dragVenue=''
+try{
+ const order=JSON.parse(localStorage.getItem('scanner.venueOrder')||'null')
+ if(Array.isArray(order)&&order.slice().sort().join()===EX_IDS.slice().sort().join()){tileSequence=order;$('vSort').value='custom'}
+}catch{}
 const tileNodes=new Map(),historyPrices=new Map(),favorites=new Set(),tileOrder=new Map()
 let oldOrder='',lastToast=0,lastActive='',targetSide='a',lastArb='',lastFull='',previousSymbol='',lastQuote=''
 try{for(const id of JSON.parse(localStorage.getItem('favoriteCex')||'[]'))if(EX_IDS.includes(id))favorites.add(id)}catch{}
@@ -1614,6 +1684,24 @@ function newTile(id){
  node.innerHTML='<div class="vhead"><strong>'+EX_NAMES[id]+'</strong><span class="route"></span><button data-do="pin" aria-label="Закрепить '+EX_NAMES[id]+'">☆</button></div><div class="vquote"><button class="vprice" data-do="copy" title="Скопировать цену"></button><span class="diff"></span></div><svg viewBox="0 0 170 34" preserveAspectRatio="none" aria-hidden="true"><path d="M0 17H170" stroke="var(--line)" stroke-dasharray="3 4"/><polyline fill="none" stroke-width="1.6" vector-effect="non-scaling-stroke" stroke-linejoin="round"/></svg><div class="vact"><button data-do="a" title="Назначить биржей A">A</button><button data-do="b" title="Назначить биржей B">B</button><button data-do="graph" title="Сравнить с выбранной A">График ↗︎</button><button data-do="more" aria-label="Детали" title="Данные источника">···</button></div><div class="vdetails" hidden></div>'
  const q=sel=>node.querySelector(sel)
  const obj={node,price:q('.vprice'),diff:q('.diff'),pin:q('[data-do=pin]'),a:q('[data-do=a]'),b:q('[data-do=b]'),path:q('polyline'),route:q('.route'),details:q('.vdetails')}
+ const title=q('strong')
+ title.draggable=true;title.style.cursor='grab';title.title='Перетащи название на другую плитку'
+ title.ondragstart=e=>{dragVenue=id;e.dataTransfer.setData('text/plain',id);e.dataTransfer.effectAllowed='move'}
+ title.ondragend=()=>{dragVenue='';el.tiles.querySelectorAll('.dropMark').forEach(x=>x.classList.remove('dropMark'))}
+ node.ondragover=e=>{if(dragVenue){e.preventDefault();node.classList.add('dropMark')}}
+ node.ondragleave=e=>{if(!node.contains(e.relatedTarget))node.classList.remove('dropMark')}
+ node.ondrop=e=>{
+  if(!dragVenue||dragVenue===id)return
+  e.preventDefault();e.stopPropagation()
+  const visible=[...el.tiles.children].map(c=>c.dataset.id)
+  const i=visible.indexOf(dragVenue),j=visible.indexOf(id)
+  if(i<0||j<0)return
+  visible.splice(i,1);visible.splice(j,0,dragVenue)
+  tileSequence=visible.concat(tileSequence.filter(k=>!visible.includes(k)))
+  $('vSort').value='custom'
+  try{localStorage.setItem('scanner.venueOrder',JSON.stringify(tileSequence))}catch{}
+  renderTiles(snapshot())
+ }
  tileNodes.set(id,obj);return obj
 }
 function renderTiles(prices){
@@ -1634,7 +1722,7 @@ function renderTiles(prices){
  rows.push({id,v,ts,feed,series})
  }
  const avg=values.reduce((a,b)=>a+b,0)/values.length
- rows.sort((a,b)=>Number(favorites.has(b.id))-Number(favorites.has(a.id))||(sorting==='fixed'?0:(Number(!!b.v)-Number(!!a.v)|| (sorting==='price'?b.v-a.v:sorting==='low'?a.v-b.v:Math.abs(b.v-avg)-Math.abs(a.v-avg)))))
+ rows.sort((a,b)=>sorting==='custom'?tileSequence.indexOf(a.id)-tileSequence.indexOf(b.id):Number(favorites.has(b.id))-Number(favorites.has(a.id))||(sorting==='fixed'?0:(Number(!!b.v)-Number(!!a.v)|| (sorting==='price'?b.v-a.v:sorting==='low'?a.v-b.v:Math.abs(b.v-avg)-Math.abs(a.v-avg)))))
  const order=rows.map(o=>o.id).join(',')
  for(const {id,v,ts,feed,series} of rows){
  const n=tileNodes.get(id)||newTile(id),pin=favorites.has(id),role=id===state.a?'a':id===state.b?'b':'',good=v>0
@@ -1695,6 +1783,9 @@ el.tiles.onclick=async e=>{
  if(op==='graph'){if(id!==state.a&&id!==state.b)place(id,'b');reveal('chart');return}
  place(id,op||targetSide)
 }
+$('vSort').addEventListener('change',()=>{
+ if($('vSort').value==='fixed'){tileSequence=EX_IDS.slice();try{localStorage.removeItem('scanner.venueOrder')}catch{}}
+})
 for(const id of ['vSort','vSearch','pinsOnly'])$(id).oninput=()=>renderTiles(cache.prices.data)
 $('swapQuick').onclick=()=>pickPair(state.b,state.a)
 $('watchQuick').onclick=savePair
@@ -1706,7 +1797,7 @@ el.assetInput.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefaul
 el.assetInput.onfocus=()=>el.assetInput.select()
 document.addEventListener('keydown',e=>{
  if(e.target.matches('input,textarea,select')||e.ctrlKey||e.altKey||e.metaKey)return
- if(e.key==='/'){e.preventDefault();el.assetInput.focus()}
+ if(e.key==='/'){e.preventDefault();if(!document.querySelector('dialog[open]'))picker('asset')}
 })
 $('arbRadar').onclick=()=>{reveal('radar');rdPoll()}
 $('arbRaw').onchange=()=>{lastArb='';renderArb()}
@@ -2329,6 +2420,7 @@ window.addEventListener('online',restoreTiles)
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)restoreTiles()})
 function pairKey(){return [state.asset,state.a,state.b].join(':')}
 function display(){
+ syncDesk()
  const now=Date.now(),prices=snapshot(),asset=state.asset,active=grouped()
  const ready=active.filter(id=>prices[id]?.[asset]>0)
  const score=id=>links[id].ok/(links[id].n||1)
@@ -2445,12 +2537,12 @@ const themes={
 frost:['Светлая','light','#f1f5fa','#245be1'],sand:['Песок','light','#efe6d6','#a04819'],
 ink:['Графит','dark','#1a1f2a','#99b1ff'],night:['Ночная','dark','#0b1a2e','#61acff'],pine:['Хвоя','dark','#122727','#40d4ac']}
 const cards=Object.fromEntries([...document.querySelectorAll('[data-card]')].map(e=>[e.dataset.card,e]))
-const namesUI={radar:'Поиск VWAP',depth:"Стаканы",watchlist:'Наблюдение',settings:'Фильтры',arb:'Связки',tiles:'Биржи',ab:'Пара A/B',chart:'График',signal:'Направление',metrics:'Метрики',profit:'Калькулятор'}
-const originalOrder=['tiles','radar','depth','chart','arb','watchlist','ab','settings','metrics','profit','signal'],fields=['paint','upColor','downColor','spacing','wide','textSize','curve','columns']
+const namesUI={sweep:'Ликвидность',radar:'Поиск VWAP',depth:"Стаканы",watchlist:'Наблюдение',settings:'Фильтры',arb:'Связки',tiles:'Биржи',ab:'Пара A/B',chart:'График',signal:'Направление',metrics:'Метрики',profit:'Калькулятор'}
+const originalOrder=['tiles','chart','sweep','radar','depth','arb','watchlist','ab','settings','metrics','profit','signal'],fields=['paint','upColor','downColor','spacing','wide','textSize','curve','columns']
 function palette(key){let dark=themes[key][1]==='dark';return {key,paint:themes[key][3],upColor:dark?'#4ade80':'#148044',downColor:dark?'#ff8b89':'#cb3838'}}
-function initial(){return {...palette('ink'),spacing:'16',wide:'1440px',textSize:'100',curve:'16',columns:'5',order:originalOrder.slice(),hidden:[]}}
+function initial(){return {...palette('ink'),spacing:'16',wide:'100%',textSize:'100',curve:'16',columns:'5',order:originalOrder.slice(),hidden:[]}}
 let ui=initial()
-try{const v=JSON.parse(localStorage.getItem(stylesKey));if(v?.order?.length===9&&!v.order.includes('depth'))v.order.splice(1,0,'depth');if(v?.order?.length===10&&!v.order.includes('radar'))v.order.splice(v.order.indexOf('depth'),0,'radar');if(v&&Object.hasOwn(themes,v.key)&&Array.isArray(v.order)&&[...v.order].sort().join()===originalOrder.slice().sort().join()&&Array.isArray(v.hidden))ui={...ui,...v}}catch{}
+try{const v=JSON.parse(localStorage.getItem(stylesKey));if(v?.order?.length===9&&!v.order.includes('depth'))v.order.splice(1,0,'depth');if(v?.order?.length===10&&!v.order.includes('radar'))v.order.splice(v.order.indexOf('depth'),0,'radar');if(v?.order?.length===11&&!v.order.includes('sweep'))v.order.splice(2,0,'sweep');if(v&&Object.hasOwn(themes,v.key)&&Array.isArray(v.order)&&[...v.order].sort().join()===originalOrder.slice().sort().join()&&Array.isArray(v.hidden))ui={...ui,...v}}catch{}
 function ink(c){const x=c.slice(1).match(/../g).map(h=>parseInt(h,16)/255).map(v=>v<=.04045?v/12.92:((v+.055)/1.055)**2.4);return x[0]*.2126+x[1]*.7152+x[2]*.0722>.179?'#071221':'#fff'}
 function styleUI(save=true){
  const dark=themes[ui.key][1]==='dark'
@@ -2464,11 +2556,102 @@ function styleUI(save=true){
  for(const b of $('palettes').children)b.setAttribute('aria-pressed',String(b.dataset.pal===ui.key))
  if(save)try{localStorage.setItem(stylesKey,JSON.stringify(ui));$('skinStatus').textContent='Сохранено в этом браузере'}catch{$('skinStatus').textContent='Сохранение недоступно. Вид изменён до закрытия страницы.'}
 }
+const board=$('board'),laneNames={top:'Сверху во всю ширину',left:'Слева',right:'Справа',extra:'Третья колонка',bottom:'Снизу во всю ширину'}
+const defaultDock={tiles:'left',sweep:'right',chart:'right',depth:'right',radar:'left',arb:'left',watchlist:'right',settings:'left',metrics:'right',ab:'right',profit:'left',signal:'right'}
+let moving='',target=null
+function dockOf(key){return ui.dock?.[key]||defaultDock[key]}
+function lanes(){
+ return ui.layout==='1'?['top','left','bottom']:ui.layout==='3'?Object.keys(laneNames):['top','left','right','bottom']
+}
+function activeDock(k){const d=dockOf(k);return lanes().includes(d)?d:ui.layout==='1'?'left':'right'}
+function relocate(key,lane,before){
+ if(key===before)return
+ ui.dock={...ui.dock,[key]:lane}
+ ui.order=ui.order.filter(k=>k!==key)
+ ui.order.splice(before?ui.order.indexOf(before):ui.order.length,0,key)
+ arrange();styleUI()
+}
+function dragEnd(){
+ document.body.classList.remove('moving')
+ document.querySelectorAll('.dropMark,.dropEnd,.heldCard').forEach(e=>e.classList.remove('dropMark','dropEnd','heldCard'))
+ moving='';target=null
+}
+function dropTarget(e){
+ const lane=e.target.closest('.lane')
+ if(!lane||!moving)return
+ e.preventDefault()
+ const before=[...lane.children].find(c=>!c.hidden&&c.dataset.card!==moving&&e.clientY<c.getBoundingClientRect().top+c.offsetHeight/2)
+ if(target!==before||!before){
+  board.querySelectorAll('.dropMark,.dropEnd').forEach(n=>n.classList.remove('dropMark','dropEnd'))
+  if(before)before.classList.add('dropMark');else lane.classList.add('dropEnd')
+ }
+ target=before
+ return lane
+}
+board.ondragover=dropTarget
+board.ondrop=e=>{
+ const lane=dropTarget(e)
+ if(lane)relocate(moving,lane.dataset.lane,target?.dataset.card)
+ dragEnd()
+}
+function sizes(){
+ board.dataset.layout=ui.layout||'2'
+ const ratio=Number(ui.split)||53
+ board.style.setProperty('--first',ratio+'fr')
+ board.style.setProperty('--second',(100-ratio)+'fr')
+ $('split').value=ratio;$('split').hidden=board.dataset.layout!=='2'
+ $('layout').value=board.dataset.layout
+}
+$('layout').onchange=e=>{
+ ui.layout=e.target.value
+ if(ui.layout==='3'&&!ui.order.some(k=>dockOf(k)==='extra'))ui.dock={...ui.dock,depth:'extra',metrics:'extra',signal:'extra'}
+ arrange();styleUI()
+}
+$('split').oninput=e=>{ui.split=+e.target.value;sizes();styleUI()}
+$('resetBoard').onclick=()=>{ui.layout='2';ui.dock={};ui.split=53;ui.order=originalOrder.slice();ui.hidden=[];arrange();styleUI()}
+function mountBoard(){
+ sizes()
+ for(const name of lanes()){
+  let lane=board.querySelector('[data-lane="'+name+'"]')
+  if(!lane){
+   lane=document.createElement('section');lane.className='lane';lane.dataset.lane=name;lane.dataset.label=laneNames[name]
+  }
+  board.append(lane)
+ }
+ for(const key of ui.order){
+  const c=cards[key],head=c.querySelector('.card-head')
+  board.querySelector('[data-lane="'+activeDock(key)+'"]').append(c)
+  let grip=head.querySelector('.grip')
+  if(!grip){
+   grip=document.createElement('button');grip.className='grip';grip.draggable=true;grip.title='Перетащи или нажми, чтобы переместить блок';grip.setAttribute('aria-label','Переместить · '+namesUI[key]);grip.innerHTML='<svg width="14" height="20" viewBox="0 0 14 20" fill="currentColor">'+[4,10,16].map(y=>'<circle cx="4" cy="'+y+'" r="1.6"/><circle cx="10" cy="'+y+'" r="1.6"/>').join('')+'</svg>'
+   head.prepend(grip)
+   grip.ondragstart=e=>{moving=key;e.dataTransfer.setData('text/plain',key);e.dataTransfer.effectAllowed='move';requestAnimationFrame(()=>{if(moving){document.body.classList.add('moving');c.classList.add('heldCard')}})}
+   grip.ondragend=dragEnd
+   grip.onclick=e=>{e.stopPropagation();moveMenu(key)}
+  }
+ }
+ for(const lane of board.children)if(!lanes().includes(lane.dataset.lane))lane.remove()
+}
+function moveMenu(key){
+ const box=$('moveOptions');box.replaceChildren();$('moveTitle').textContent=namesUI[key]
+ function add(label,fn,disabled=false){
+  const b=document.createElement('button');b.className='uiBtn';b.textContent=label;b.disabled=disabled
+  b.onclick=()=>{$('moveBox').close();fn();if(!cards[key].hidden)cards[key].scrollIntoView({block:'nearest'})};box.append(b)
+ }
+ const lane=activeDock(key),list=ui.order.filter(k=>activeDock(k)===lane&&!ui.hidden.includes(k)),idx=list.indexOf(key)
+ add('↑ Выше',()=>relocate(key,lane,list[idx-1]),idx===0)
+ add('↓ Ниже',()=>relocate(key,lane,list[idx+2]),idx===list.length-1)
+ for(const name of lanes())add((name===lane?'✓ ':'')+laneNames[name],()=>relocate(key,name),name===lane)
+ add('Скрыть блок',()=>{ui.hidden.push(key);arrange();styleUI()},ui.hidden.length===ui.order.length-1)
+ $('moveBox').showModal()
+}
+
 function arrange(){
+ mountBoard()
  $('jump').replaceChildren();$('blocks').replaceChildren()
  ui.order.forEach((key,i)=>{
  const c=cards[key],visible=!ui.hidden.includes(key)
- c.hidden=!visible;el.err.before(c)
+ c.hidden=!visible
  c.querySelector('.sectionNo').textContent=String($('jump').childElementCount+1).padStart(2,'0')
  if(visible){let b=document.createElement('button');b.className='uiBtn';b.textContent=namesUI[key];b.onclick=()=>{collapsedCards.delete(key);applyCollapse();persistCollapse();c.scrollIntoView({block:'start'})};$('jump').append(b)}
  const row=document.createElement('div');row.className='flexUI';row.innerHTML='<label><input type="checkbox" '+(visible?'checked':'')+'>'+namesUI[key]+'</label>'
@@ -2906,6 +3089,183 @@ $('rdCSV').onclick=()=>{
 }
 $('obA').value=obFees.get(state.a)??'0.06'
 $('obB').value=obFees.get(state.b)??'0.06'
+function syncDesk(){
+ for(const [k,v] of Object.entries({assetBtn:state.asset.replace(/USDT$/,' / USDT'),aBtn:EX_NAMES[state.a],bBtn:EX_NAMES[state.b],venuesBtn:'Биржи · '+enabledExchanges.size}))setText($(k).querySelector('strong'),v)
+}
+function picker(mode){
+ const dialog=$('picker'),asset=mode==='asset',multi=mode==='venues',draft=new Set(enabledExchanges)
+ const input=$('pickQuery'),list=$('pickList'),filters=$('pickOptions'),select=$('pickGroup')
+ const clean=s=>s.toUpperCase().replace(/[^A-Z0-9]/g,'')
+ const prices=snapshot(),ids=grouped()
+ $('pickTitle').textContent=asset?'Выбрать актив':multi?'Биржи на плитках':'Выбрать биржу '+mode.toUpperCase()
+ input.value='';input.placeholder=asset?'Тикер, например ETH или ETH/USDT':'Название биржи'
+ select.replaceChildren()
+ for(const label of asset?['Все категории',...Object.keys(ASSET_CATEGORIES)]:['Все площадки','CEX','DEX','Включённые'])select.add(new Option(label,label))
+ $('pickApply').hidden=!multi
+ $('pickAll').hidden=$('pickNone').hidden=!multi
+ function draw(){
+  const q=clean(input.value),group=select.value
+  let matches=asset?(ASSET_CATEGORIES[group]||ASSETS).filter(s=>s.includes(q)):EX_IDS.filter(i=>(multi||!referenceVenue(i))&&(!select.selectedIndex||(group==='Включённые'?draft.has(i):EXCHANGES[i].type.toUpperCase()===group))&&clean(EX_NAMES[i]+i).includes(q))
+  if(asset&&q&&!matches.length&&/^[A-Z0-9]{1,28}$/.test(q)&&!select.selectedIndex)matches=[q.endsWith('USDT')?q:q+'USDT']
+  const rank=i=>{
+   const name=asset?i.slice(0,-4):clean(EX_NAMES[i])
+   return q?(name===q||i===q?0:name.startsWith(q)?1:2):asset?Number(i!==state.asset):Number(!draft.has(i))
+  }
+  matches.sort((a,b)=>rank(a)-rank(b))
+  list.replaceChildren()
+  $('pickSummary').textContent=multi?'Выбрано '+draft.size+' из '+EX_IDS.length:matches.length+' результатов'
+  for(const i of matches){
+   const b=document.createElement('button'),sub=document.createElement('small')
+   const current=asset?state.asset===i:multi?draft.has(i):state[mode]===i
+   b.classList.toggle('current',current);b.textContent=(current?'✓  ':'')+(asset?i.slice(0,-4)+' / USDT':EX_NAMES[i])
+   sub.textContent=asset?(ASSETS.includes(i)?'С ценой '+ids.filter(id=>prices[id]?.[i]>0).length+'/'+ids.length:'Открыть свой тикер'):EXCHANGES[i].type.toUpperCase()+' · '+(prices[i]?.[state.asset]>0?fmtPrice(prices[i][state.asset]):draft.has(i)?'Нет цены':'Выключена')
+   b.append(sub);list.append(b)
+   b.onclick=()=>{
+    if(multi){if(draft.has(i))draft.delete(i);else draft.add(i);const pos=list.scrollTop;draw();list.scrollTop=pos;return}
+    dialog.close()
+    if(asset){$('rdAssets').value='';setAsset(i);rdChange()}
+    else place(i,mode)
+    syncDesk()
+   }
+  }
+  if(!matches.length)list.textContent='Совпадений нет'
+ }
+ input.oninput=select.onchange=()=>{draw();list.scrollTop=0}
+ input.onkeydown=e=>{if(e.key==='Enter'||e.key==='ArrowDown'){e.preventDefault();if(e.key==='Enter')list.querySelector('button')?.click();else list.querySelector('button')?.focus()}}
+ list.onkeydown=e=>{if(['ArrowDown','ArrowUp'].includes(e.key)){e.preventDefault();(e.key==='ArrowDown'?e.target.nextElementSibling:e.target.previousElementSibling||input)?.focus()}}
+ $('pickAll').onclick=()=>{EX_IDS.forEach(i=>draft.add(i));draw()}
+ $('pickNone').onclick=()=>{draft.clear();draw()}
+ $('pickApply').onclick=()=>{
+  enabledExchanges=new Set(draft);persistSettings();renderExchangeToggles();$('vSearch').value='';$('pinsOnly').checked=false;dialog.close();tick();syncDesk()
+ }
+ draw();dialog.showModal();input.focus()
+}
+for(const mode of ['asset','a','b','venues'])$(mode+'Btn').onclick=()=>picker(mode)
+document.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'&&!document.querySelector('dialog[open]')){e.preventDefault();picker('asset')}})
+
+// Catalog observations are not live signals. Only fresh radar rows can enter verifiedPairs.
+const sweepIds=['bybit','okx','bingx','bitunix'],sweepKey='scanner.catalog.1'
+let savedSweep={}
+try{savedSweep=JSON.parse(localStorage.getItem(sweepKey)||'{}')||{}}catch{}
+const sweepSet=new Set(sweepIds.filter(i=>!Array.isArray(savedSweep.ids)||savedSweep.ids.includes(i)))
+let sweepPaused=!!savedSweep.paused,sweepBusy=false,sweepNext=0,sweepIndex=0,sweepRound=1,sweepProfile='',sweepLast='',sweepLog='',sweepDirty=false
+const observations=new Map()
+function conditions(){return [$('rdBudget').value,$('liqBand').value,$('liqBuffer').value].join('/')}
+function rememberSweep(){
+ try{localStorage.setItem(sweepKey,JSON.stringify({paused:sweepPaused,ids:[...sweepSet],profile:sweepProfile,index:sweepIndex,round:sweepRound,rows:[...observations]}));sweepDirty=false}catch{$('sweepLog').textContent='Нет места для сохранения истории'}
+}
+function rememberSample(s,p){
+ const k=[s,p.a,p.b].join('/')
+ let row=observations.get(k)
+ if(!row){row={s,a:p.a,b:p.b,samples:[]};observations.set(k,row)}
+ if(p.ts<=(row.samples.at(-1)?.[0]||0))return
+ row.samples.push([p.ts,Number(p.ok)])
+ row.reason=p.reason
+}
+function rating(samples,now,minutes){
+ let n=0,good=0
+ for(const [t,ok] of samples)if(t>now-minutes*60000&&t<=now+1000){n++;good+=ok}
+ return {n,good,score:n?good/n:-1}
+}
+let sweepPage=0
+$('prevSweep').onclick=()=>{sweepPage--;sweepDraw()}
+$('nextSweep').onclick=()=>{sweepPage++;sweepDraw()}
+function sweepDraw(){
+ const now=Date.now(),q=$('sweepFind').value.toUpperCase().replace(/[^A-Z0-9]/g,''),minutes=+$('sweepSort').value
+ const all=[],seen=new Set()
+ for(const [key,row] of observations){
+  row.samples=row.samples.filter(([t])=>t>now-3600000&&t<=now+1000)
+  if(!row.samples.length){observations.delete(key);continue}
+  if(!sweepSet.has(row.a)||!sweepSet.has(row.b))continue
+  seen.add(row.s)
+  if(![row.s,row.a,row.b].some(v=>v.toUpperCase().includes(q)))continue
+  const windows=[5,15,60].map(m=>rating(row.samples,now,m))
+  all.push({row,windows,last:row.samples.at(-1)[0],r:windows[[5,15,60].indexOf(minutes)]})
+ }
+ all.sort((a,b)=>(minutes&&(b.r.score-a.r.score||b.r.n-a.r.n))||b.last-a.last)
+ const pages=Math.max(1,Math.ceil(all.length/40))
+ sweepPage=Math.max(0,Math.min(pages-1,sweepPage))
+ $('prevSweep').disabled=sweepPage===0;$('nextSweep').disabled=sweepPage===pages-1
+ $('pageSweep').textContent=all.length+' направлений · '+(sweepPage+1)+' / '+pages
+ const body=$('sweepRows')
+ if(!body.matches(':focus-within')||!body.children.length){
+  const frag=document.createDocumentFragment()
+  for(const {row,windows,last} of all.slice(40*sweepPage,40*sweepPage+40)){
+   const tr=document.createElement('tr')
+   tr.tabIndex=0;tr.title=(row.reason||'Объём прошёл проверку')+' · открыть свежие стаканы'
+   tr.insertCell().textContent=row.s.slice(0,-4)
+   tr.insertCell().textContent=EX_NAMES[row.a]+' / '+EX_NAMES[row.b]
+   for(const {n,good,score} of windows){
+    const c=tr.insertCell()
+    c.textContent=n?Math.round(100*score)+'%':'—'
+    if(n){const sub=document.createElement('small');sub.textContent=good+'/'+n;c.append(sub);if(n>=3)c.style.color=score>=.8?'var(--long)':score<.5?'var(--short)':'var(--text)'}
+   }
+   tr.insertCell().textContent=when(last,true)
+   tr.onclick=()=>{
+    $('rdAssets').value=row.s;rdChosen.clear();rdChosen.add(row.a);rdChosen.add(row.b);rdPaused=false
+    $('obMode').value='usdt';$('obSize').value=$('rdBudget').value;$('obSource').value='pair';obPaused=false;$('obPause').textContent='Пауза'
+    pickPair(row.a,row.b);if(state.asset!==row.s)setAsset(row.s)
+    rdChange();reveal('depth');obSync(true)
+   }
+   tr.onkeydown=e=>{if(e.key==='Enter')tr.click()}
+   frag.append(tr)
+  }
+  body.replaceChildren(frag)
+ }
+ $('sweepEmpty').hidden=!!all.length
+ $('sweepEmpty').textContent=q?'Нет совпадений по запросу':'Пока нет синхронных снимков.'
+ $('sweepCount').textContent=seen.size+' / '+ASSETS.length
+ $('sweepProgress').max=ASSETS.length;$('sweepProgress').value=sweepIndex
+ $('sweepLimits').textContent=$('rdBudget').value+' USDT · '+$('liqBand').selectedOptions[0].text+' · '+$('liqBuffer').selectedOptions[0].text
+ $('sweepToggle').textContent=sweepPaused?'Продолжить':'Пауза'
+ const mode=!local?'Нужен локальный сервер':sweepPaused||cards.sweep.hidden?'Пауза':sweepSet.size<2?'Выбери минимум 2 биржи':!validBudget()?'Проверь бюджет':'Круг '+sweepRound+' · '+sweepIndex+'/'+ASSETS.length+' · '+sweepLast
+ $('sweepState').textContent=mode+' · с замерами за час '+seen.size
+ $('sweepLog').textContent=sweepLog
+}
+function validBudget(){return /^[0-9]{1,12}(?:\.[0-9]{1,12})?$/.test($('rdBudget').value)&&+$('rdBudget').value>0}
+function sweepReset(){
+ sweepProfile=conditions();observations.clear();sweepLast=sweepLog='';sweepIndex=0;sweepRound=1;sweepDirty=true
+}
+async function sweepPoll(){
+ if(!validBudget())return
+ if(sweepProfile!==conditions()){sweepReset();sweepDraw()}
+ if(!local||sweepPaused||sweepBusy||document.hidden||cards.sweep.hidden||sweepSet.size<2||Date.now()<sweepNext)return
+ const s=ASSETS[sweepIndex],profile=sweepProfile,ids=[...sweepSet].join(','),ctrl=new AbortController(),timer=setTimeout(()=>ctrl.abort(),33000)
+ sweepBusy=true;sweepNext=Date.now()+1300
+ try{
+  const res=await fetch('/catalog/'+s+'/'+ids+'/'+profile,{headers:{'X-Scanner':'1'},signal:ctrl.signal,cache:'no-store'})
+  const d=await res.json()
+  if(profile!==conditions()||ids!==[...sweepSet].join(',')||sweepPaused||d.wait)return
+  if(!d.pairs)throw Error(d.error||'Ошибка сервера')
+  for(const p of d.pairs)rememberSample(s,p)
+  sweepLast=s.slice(0,-4)+' · '+(d.pairs.length?d.pairs.length+' напр.':'нет синхронной пары')
+  sweepLog=s+' · '+Object.entries(d.feeds).map(([i,v])=>EX_NAMES[i]+' '+v).join(' · ')
+  if(++sweepIndex>=ASSETS.length){sweepIndex=0;sweepRound++}
+  sweepDirty=true
+ }catch{ sweepLast='Сервер недоступен · повтор';sweepNext=Date.now()+4000 }
+ finally{clearTimeout(timer);sweepBusy=false;sweepDraw()}
+}
+for(const i of sweepIds){
+ const label=document.createElement('label'),check=document.createElement('input')
+ label.className='chk';check.type='checkbox';check.checked=sweepSet.has(i)
+ check.onchange=()=>{if(check.checked)sweepSet.add(i);else sweepSet.delete(i);sweepDraw();rememberSweep()}
+ label.append(check,' '+EX_NAMES[i]);$('sweepVenues').append(label)
+}
+sweepReset()
+if(savedSweep.profile===sweepProfile&&Array.isArray(savedSweep.rows)){
+ for(const [k,r] of savedSweep.rows)if(ASSETS.includes(r.s)&&sweepIds.includes(r.a)&&sweepIds.includes(r.b)&&Array.isArray(r.samples))observations.set(k,r)
+ if(ASSETS[savedSweep.index])sweepIndex=+savedSweep.index
+ sweepRound=+savedSweep.round||1
+}
+$('sweepToggle').onclick=()=>{sweepPaused=!sweepPaused;sweepDraw();rememberSweep()}
+$('sweepSettings').onclick=()=>{reveal('radar');$('rdBudget').focus()}
+$('sweepSort').onchange=$('sweepFind').oninput=()=>{sweepPage=0;sweepDraw()}
+for(const id of ['rdBudget','liqBand','liqBuffer'])$(id).addEventListener('input',()=>{sweepNext=Date.now()+900;if(conditions()!==sweepProfile)sweepReset();sweepDraw()})
+sweepDraw()
+setInterval(sweepPoll,400)
+setInterval(()=>{if(!document.hidden)sweepDraw();if(sweepDirty)rememberSweep()},10000)
+window.addEventListener('pagehide',rememberSweep)
+
 rdApply();setInterval(rdPoll,250)
 
 log("Started | assets:",ASSETS.length,"| venues:",EX_IDS.length,"| watch:",watchSlots.filter(Boolean).length);
