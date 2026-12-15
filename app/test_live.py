@@ -225,3 +225,27 @@ class QuoteFrames(unittest.TestCase):
     def test_delays(self):
         self.assertEqual([live.retry_seconds('HTTP 503',n,True) for n in range(1,6)],[5,10,20,40,60])
         self.assertEqual(live.retry_seconds('HTTP 429',1,True),60)
+
+class TileReliability(unittest.TestCase):
+    def test_weex_channels(self):
+        self.assertEqual(set(live.subscription('weex','BTCUSDT')['params']),{'BTCUSDT@ticker','BTCUSDT@trade'})
+
+    def test_weex_last_trade(self):
+        msg=dict(s='BTCUSDT',e='ticker',E=123,d=[dict(c='11',m='99',C=120)])
+        self.assertEqual(live.ticker_value('weex','BTCUSDT',msg),('11',120))
+        self.assertFalse(live.ticker_value('weex','ETHUSDT',msg))
+        msg['E']=118
+        self.assertEqual(live.ticker_value('weex','BTCUSDT',msg),('11',118))
+
+    def test_stale_channel(self):
+        data={'htx':('WS',dict(ts=5000,price=10),None)}
+        with patch.object(live,'now',return_value=10000),patch.object(live.quotes,'read',return_value=data):
+            self.assertEqual(live.channels('/channels/BTCUSDT/htx')['htx'],{'status':'Нет цены · 5 с'})
+            data['htx'][1]['ts']+=1
+            self.assertEqual(live.channels('/channels/BTCUSDT/htx')['htx']['price'],10)
+
+    def test_gzip_limit(self):
+        import gzip,io,server
+        r=io.BytesIO(gzip.compress(b'123456'))
+        r.headers={'Content-Encoding':'gzip'}
+        self.assertEqual(server.read_json_body(r,4),b'12345')

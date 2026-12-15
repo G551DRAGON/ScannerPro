@@ -1,4 +1,4 @@
-import depth,live
+import depth,live,gzip,zlib
 """Loopback-only viewer. Only fixed public market endpoints are accepted."""
 from http.server import BaseHTTPRequestHandler,ThreadingHTTPServer
 import json,re,webbrowser,urllib.request as req,sys,ssl,socket,time
@@ -15,15 +15,22 @@ class Fixed(req.HTTPRedirectHandler):
 def allowed(url):
     return any(re.fullmatch(pattern,url) for pattern in rules)
 def reject_constant(value):raise ValueError(value)
+def read_json_body(res,maximum=12*1024*1024):
+    enc=res.headers.get('Content-Encoding','identity').strip().lower()
+    if enc=='gzip':
+        with gzip.GzipFile(fileobj=res) as stream:return stream.read(maximum+1)
+    if enc!='identity':raise ValueError('encoding')
+    return res.read(maximum+1)
+
 def load(url,meta,gate=limit):
     if not allowed(url):return 400,b'{}','URL'
     payload=None
     if url=='https://api.hyperliquid.xyz/info':payload=json.dumps({'type':'metaAndAssetCtxs' if meta else 'allMids'}).encode()
     if not gate.acquire(timeout=3):return 503,b'{}','busy'
     try:
-        request=req.Request(url,data=payload,headers={'Accept':'application/json','Content-Type':'application/json','User-Agent':'ScannerLive/1.0'})
+        request=req.Request(url,data=payload,headers={'Accept':'application/json','Content-Type':'application/json','User-Agent':'ScannerLive/1.0','Accept-Encoding':'gzip'})
         with req.build_opener(Fixed).open(request,timeout=10) as res:
-            data=res.read(12*1024*1024+1)
+            data=read_json_body(res)
             if len(data)>12*1024*1024:return 502,b'{}','oversize'
             if res.headers.get('Date') and not meta and 'funding' not in url and 'instruments-info' not in url:
                 try:
@@ -34,7 +41,7 @@ def load(url,meta,gate=limit):
     except HTTPError as e:return (e.code if e.code>=400 else 502),b'{}','HTTP-'+str(e.code)
     except URLError as e:return 502,b'{}',type(e.reason).__name__
     except TimeoutError:return 504,b'{}','timeout'
-    except (ValueError,OSError) as e:return 502,b'{}',type(e).__name__
+    except (ValueError,OSError,EOFError,zlib.error) as e:return 502,b'{}',type(e).__name__
     finally:gate.release()
 TILE_URLS={
     'bybit':'https://api.bybit.com/v5/market/tickers?category=linear',
@@ -50,7 +57,7 @@ TILE_URLS={
     'crypto':'https://api.crypto.com/exchange/v1/public/get-tickers',
     'deribit':'https://www.deribit.com/api/v2/public/get_book_summary_by_currency?currency=BTC&kind=future',
     'whitebit':'https://whitebit.com/api/v4/public/futures',
-    'weex':'https://api-contract.weex.com/capi/v2/market/tickers',
+    'weex':'https://api-contract.weex.com/capi/v3/market/ticker/24hr',
     'phemex':'https://api.phemex.com/md/v2/ticker/24hr/all',
     'hyperliquid':'https://api.hyperliquid.xyz/info',
     'dydx':'https://indexer.dydx.trade/v4/perpetualMarkets',

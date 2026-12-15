@@ -560,7 +560,7 @@ body,.watch-btn,.ex-btn{transition:none}.watch-slot.empty .watch-btn{background:
 <label>Трафик <select id="netLoad"><option value="auto">Авто</option><option value="low">Экономия для VPN</option><option value="full">Стандарт</option></select></label><span id="quality"></span></div>
 <p id="quotes" style="font:600 14px/1.8 system-ui;color:var(--accent);overflow-wrap:anywhere"></p>
 <button disabled class="uiBtn" id="adopt" style="margin-bottom:10px">Сравниваем каналы…</button><div class="noteUI">Пара по качеству связи · сначала доля успешных ответов REST, затем скорость. Цены для справки, включая другие типы рынков. «Нет тикера» означает, что в ответе нет цены выбранной монеты. Архив исключён из расчётов. Jupiter и Raydium показывают справочные USD-цены токенов Solana, включая cbBTC. Они не участвуют в спредах и замерах доступности BTC. Для FLOKI цена контрактов 1000FLOKI и kFLOKI пересчитана на одну монету.</div><details><summary style="cursor:pointer;font-size:14px">Диагностика сети и сравнение с VPN</summary>
-<p class="noteUI">«Авто» включает экономию при 12 и более площадках или медленных ответах. Экономия ограничивает число одновременных REST-запросов до четырёх и реже обновляет каталоги бирж с потоком. Для поиска по всему каталогу выбери «Стандарт». Для сравнения нажми «Новый замер», подожди 60 секунд и сохрани результат. Повтори после переключения VPN с теми же площадками и активом. «С ценой» — доля секунд со свежей ценой за последние 60 секунд, включая справочные цены на их собственных плитках. Счётчики REST ведутся с начала замера. Прочерк в «Успехи» означает, что после сброса ещё нет завершённых запросов. Кнопки не меняют VPN.</p>
+<p class="noteUI">«Авто» включает экономию при 12 и более площадках или медленных ответах. Экономия ограничивает число одновременных REST-запросов до четырёх и реже обновляет каталоги бирж с потоком. Для поиска по всему каталогу выбери «Стандарт». Для сравнения нажми «Новый замер», выбери кнопку записи и оставь окно видимым на 60 секунд. Результат сохранится автоматически. Повтори после переключения VPN с теми же площадками и активом. «С ценой» — доля секунд со свежей ценой за последние 60 секунд, включая справочные цены на их собственных плитках. Счётчики REST ведутся с начала замера. Прочерк в «Успехи» означает, что после сброса ещё нет завершённых запросов. Кнопки не меняют VPN.</p>
 <button class="uiBtn" id="resetMeasure">Новый замер</button> <button class="uiBtn" id="normalTest">Записать без VPN</button> <button class="uiBtn" id="vpnTest">Записать с VPN</button> <button class="uiBtn" id="copyNet">Скопировать диагностику</button>
 <p id="compare" class="noteUI" style="margin-top:10px"></p><textarea id="logbox" hidden readonly style="width:100%" rows="5"></textarea>
 <div style="overflow:auto"><table id="nettable" style="width:100%;text-align:left;white-space:nowrap;font-size:13px;border-spacing:9px"><thead><tr><th>Биржа</th><th>Канал</th><th>Цена</th><th>REST</th><th>Успехи</th><th>мс</th><th>WebSocket</th><th>С ценой</th></tr></thead><tbody id="netrows"></tbody></table></div></details></div><nav id="jump" aria-label="Перейти к разделу"></nav><div id="toast" hidden role="status"></div>
@@ -1031,10 +1031,13 @@ async function fetchPricesWhitebit(get=fetchT){
   return m;
 }
 async function fetchPricesWeex(get=fetchT){
-  const r = await get("https://api-contract.weex.com/capi/v2/market/tickers");
+  const r = await get("https://api-contract.weex.com/capi/v3/market/ticker/24hr");
   if(!r.ok) throw new Error("WEEX "+r.status);
   const j = await r.json(); const m = {};
-  for(const it of (j?.data||[])){const p=parseFloat(it.last); if(Number.isFinite(p)&&p>0)m[it.symbol]=p;}
+  for(const it of (Array.isArray(j)?j:j?.data||[])){
+    const p=Number(it.lastPrice??it.last)
+    if(Number.isFinite(p)&&p>0&&it.symbol?.endsWith('USDT'))m[it.symbol]=p
+  }
   return m;
 }
 async function fetchPricesPhemex(get=fetchT){
@@ -2047,24 +2050,40 @@ function economic(){
  if(traffic.value!=='auto')return traffic.value==='low'
  return grouped().length>=12||Date.now()<slowUntil
 }
+function reliableStream(id,now){
+ const q=activeQuote(id,state.asset,now)
+ if(!q||now-q.time>1500||coverage.length<12||coverageKey!==grouped().join(',')+':'+state.asset)return false
+ return coverage.slice(-12).every(s=>s.live.has(id))
+}
 function tileJobs(now){
  const list=grouped().filter(i=>!referenceVenue(i)||solMints[state.asset.slice(0,-4)]||links[i].running)
  if(!economic())return list
  const pending=list.filter(i=>links[i].running)
- const queue=list.filter(i=>!links[i].running&&links[i].next<=now)
- const rank=i=>{
-  const x=links[i],q=activeQuote(i,state.asset,now)
-  return (q?2:x.data?.[state.asset]&&now-x.since<12000?1:0)-(x.stamp&&now-x.stamp>35000?3:0)
+ const queue=[]
+ for(const id of list){
+  const x=links[id]
+  if(x.running||x.next>now)continue
+  const healthy=reliableStream(id,now)
+  if(healthy&&x.stamp&&now-x.stamp<24000)continue
+  // Schedule slow reserves before their 12 s deadline. Never refresh a price's age here.
+  const lead=Math.min(6000,Math.max(800,median(x.samples)||1800))
+  const hasRest=tilePrice({[id]:x.data},id,state.asset)>0
+  const q=activeQuote(id,state.asset,now)
+  let due=hasRest?x.since+12000-lead:x.next
+  if(q&&now-q.time<1500)due=Math.max(due,q.time+5000-lead)
+  if(healthy)due=x.stamp+32000
+  if(x.stamp&&now-x.stamp>36000)due=x.stamp
+  queue.push({id,due})
  }
- queue.sort((a,b)=>rank(a)-rank(b)||links[a].next-links[b].next)
- // Do not fill the exchange queue with repeated catalog requests for healthy streams.
- const ready=queue.filter(i=>!activeQuote(i,state.asset,now)||!links[i].stamp||now-links[i].stamp>=18000)
- return pending.concat(ready.slice(0,Math.max(0,4-pending.length)))
+ queue.sort((a,b)=>a.due-b.due)
+ const latency=median(list.map(id=>median(links[id].samples)).filter(ms=>ms>0))
+ const slots=latency>=2500?6:latency>=1500?5:4
+ return pending.concat(queue.slice(0,Math.max(0,slots-pending.length)).map(r=>r.id))
 }
 const coverage=[]
-let coverageKey=''
+let coverageKey='',saveWhenReady=null
 function resetMeasure(){
- coverage.length=0
+ saveWhenReady=null;coverage.length=0
  for(const x of Object.values(links)){x.n=0;x.ok=0;x.samples=[]}
  $('compare').textContent='Начат новый замер. Сохрани результат через 60 секунд.'
 }
@@ -2080,16 +2099,22 @@ setInterval(()=>{
  if(document.hidden||!ids.length)return
  const p=snapshot()
  coverage.push({t:now,ready:ids.filter(i=>p[i]?.[state.asset]>0).length,
+  live:new Set(ids.filter(i=>{const q=activeQuote(i,state.asset,now);return q&&now-q.time<=1500})),
   available:new Set(ids.filter(i=>tilePrice(p,i,state.asset)>0))})
  while(coverage.length>60)coverage.shift()
  $('quality').textContent=quality()
+ if(saveWhenReady){
+  if(saveWhenReady.key!==key){saveWhenReady=null;$('compare').textContent='Набор бирж или актив изменился. Начни новый замер.'}
+  else if(coverage.length===60)bench(saveWhenReady.mode)
+  else $('compare').textContent='Сохраню замер '+(saveWhenReady.mode==='vpn'?'с VPN':'без VPN')+' через '+(60-coverage.length)+' с. Оставь окно открытым.'
+ }
 },1000)
 function availability(id){
  if(!coverage.length||coverageKey!==grouped().join(',')+':'+state.asset)return '—'
  return Math.round(100*coverage.filter(x=>x.available.has(id)).length/coverage.length)+'%'
 }
 function quality(){
- const n=coverage.length,count=grouped().length
+ const n=coverage.length,count=grouped().filter(i=>!referenceVenue(i)).length
  return (economic()?'Экономия':'Стандарт')+' · '+state.asset+' · '+(n&&count?'в среднем '+(coverage.reduce((a,b)=>a+b.ready,0)/n).toFixed(1)+' из '+count+' площадок по активу за '+n+' с':'сбор данных')
 }
 async function batchPoll(){
@@ -2121,13 +2146,18 @@ async function batchPoll(){
   }
  }catch{
   for(const id of ids){links[id].localError=true;links[id].running=false}
- }finally{for(const i of ids)links[i].scheduled=false;clearTimeout(timer);batchCtrl=null;batchNext=Date.now()+550;dirty=true}
+ }finally{for(const i of ids)links[i].scheduled=false;clearTimeout(timer);batchCtrl=null;batchNext=Date.now()+(ids.some(i=>links[i].running)?200:500);dirty=true}
 }
+// Do not wait for a chart redraw to collect finished requests.
+setInterval(()=>{if(local&&!document.hidden&&!batchCtrl&&Date.now()>=batchNext)batchPoll()},250)
 const backups={},relayNotes={}
 function channelInfo(id){
  const w=subscribed[id],now=Date.now()
- const status=w?(w.retry?w.note+' · повтор '+Math.max(0,Math.ceil((w.retry-now)/1000))+' с':w.note):'—'
- return status+(relayNotes[id]?' / WS² '+relayNotes[id]:'')
+ const status=w?(w.retry?w.note+' · повтор '+Math.max(0,Math.ceil((w.retry-now)/1000))+' с':w.note==='поток'&&!directQuote(id,state.asset,now)?'нет свежей цены':w.note):'—'
+ const q=relayData[id]
+ let note=relayNotes[id]
+ if(note==='WS')note=q?.asset===state.asset&&now-q.time<5000?'цена · '+quoteAge(q.time,now):'нет свежей цены'
+ return status+(note?' / WS² '+note:'')
 }
 const relayData={},missingSince={}
 let relayRequest=null
@@ -2328,7 +2358,7 @@ function display(){
  $('adopt').disabled=leaders.length!==2
  $('adopt').textContent=leaders.length===2?'Выбрать A/B · '+leaders.map(id=>EX_NAMES[id]).join(' + '):'Сравниваем каналы…'
  $('adopt').onclick=()=>{if(leaders.length===2){[state.a,state.b]=leaders;el.selectA.value=state.a;el.selectB.value=state.b;fixed=false;$('automatic').checked=true;renderWatchlist();updateWatchlistMetrics();tick()}}
- el.statusText.textContent=active.length?('Биржи '+count+'/'+active.length+(refs?' · справочно '+refs:'')+' · '+asset+' на '+ready.length+' из '+active.length+(ready.length?' · WS '+streamCount+' / REST '+(ready.length-streamCount):' · проверяем подключение')):'Биржи выключены. Выбери площадки в фильтрах.'
+ el.statusText.textContent=active.length?('Биржи '+count+'/'+active.length+(refs?' · справочно '+refs:'')+' · '+asset+' на '+ready.length+' из '+active.filter(i=>!referenceVenue(i)).length+(ready.length?' · WS '+streamCount+' / REST '+(ready.length-streamCount):' · проверяем подключение')):'Биржи выключены. Выбери площадки в фильтрах.'
  el.dot.style.background=ready.length>=2?'var(--long)':count?'var(--neutral)':'var(--short)'
  if($('network').hidden)return
  $('quotes').textContent=ready.map(id=>EX_NAMES[id]+'  '+fmtPrice(prices[id][asset])).join('　 ·　 ')||'Нет свежих цен выбранного актива'
@@ -2344,7 +2374,14 @@ function tick(){
 }
 function bench(key){
  const ids=grouped(),a=ids.map(id=>links[id])
- if(!ids.length||!coverage.length||coverageKey!==ids.join(',')+':'+state.asset){$('compare').textContent='Подожди начала замера.';return}
+ if(!ids.length)return
+ const k=ids.join(',')+':'+state.asset
+ if(coverage.length<60||coverageKey!==k){
+  saveWhenReady={mode:key,key:k}
+  $('compare').textContent='Сохраню результат после 60 секунд наблюдения.'
+  return
+ }
+ saveWhenReady=null
  const good=a.filter(x=>x.ok),m=median(good.map(x=>median(x.samples)))
  benchmark[key]={seconds:coverage.length,asset:state.asset,coverage:quality(),at:new Date().toLocaleTimeString('ru'),ids:ids.join(','),good:good.length,ms:m,attempts:a.reduce((v,x)=>v+x.n,0),success:a.reduce((v,x)=>v+x.ok,0)}
  try{localStorage.setItem('networkTests4',JSON.stringify(benchmark))}catch{}

@@ -229,7 +229,7 @@ def fast_subscription(id,s):
     if id=='bitunix':return dict(op='subscribe',args=[dict(symbol=s,ch='ticker')])
     if id=='crypto':return dict(id=1,method='subscribe',params={'channels':['ticker.'+base+'USD-PERP']})
     if id=='whitebit':return dict(id=1,method='trades_subscribe',params=[base+'_PERP'])
-    if id=='weex':return dict(method='SUBSCRIBE',params=[s+'@trade'],id=1)
+    if id=='weex':return dict(method='SUBSCRIBE',params=[s+'@trade',s+'@ticker'],id=1)
     if id=='phemex':return dict(id=1,method='trade_p.subscribe',params=[s])
     if id=='deribit':return dict(jsonrpc='2.0',id=1,method='public/subscribe',params={'channels':['ticker.'+base+'-PERPETUAL.100ms']})
     if id=='kucoin':return dict(id='1',action='SUBSCRIBE',channel='trade',tradeType='FUTURES',symbol=kucoin_code(base))
@@ -249,6 +249,9 @@ def fast_value(id,s,j):
     if id=='whitebit' and j.get('method')=='trades_update' and j['params'][0]==base+'_PERP' and j['params'][1]:
         t=max(j['params'][1],key=lambda t:dec(t['time']))
         return t['price'],int(dec(t['time'])*1000)
+    if id=='weex' and j.get('s')==s and j.get('e')=='ticker' and j.get('d'):
+        t=j['d'][0]
+        if t.get('C') and t.get('c'):return t['c'],min(int(t['C']),int(j['E']))
     if id=='weex' and j.get('s')==s and j.get('e') in ('trade','tradeSnapshot') and j.get('d'):
         t=max(j['d'],key=lambda t:int(t['T']))
         return t['p'],t['T']
@@ -382,7 +385,11 @@ def channels(path):
     result={}
     for i,(status,q,_) in quotes.read(asset,ids).items():
         result[i]=dict(status=status)
-        if q and -1000<=now()-q['ts']<5000:result[i].update(q)
+        if q:
+            age=now()-q['ts']
+            if -1000<=age<5000:result[i].update(q)
+            else:result[i]['status']='Расхождение часов' if age<0 else 'Нет цены · '+str(age//1000)+' с'
+        elif status=='WS':result[i]['status']='Ожидание цены'
     return result
 
 class QuoteHub(Hub):
