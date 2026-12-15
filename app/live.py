@@ -136,7 +136,7 @@ class Hub:
             except Exception as e:
                 fails+=1
                 msg=reason(e)
-                wait=60 if msg.startswith(('HTTP','Нет ')) else min(60,2**min(fails,6))
+                wait=60 if msg.startswith(('HTTP','Нет ')) else min(15 if isinstance(self,QuoteHub) else 60,2**min(fails,6))
                 logging.info('%s %s %s',id,s,str(e)[:160])
                 put(msg+' · повтор через '+str(wait)+' с')
                 await asyncio.sleep(wait+random.random())
@@ -205,7 +205,7 @@ def ticker_value(id,s,j):
 async def ticker_stream(id,s,emit):
     import aiohttp,json,zlib
     url=TICKERS[id]+(s.lower()+'@aggTrade' if id=='binance' else '')
-    async with aiohttp.ClientSession(trust_env=True,timeout=aiohttp.ClientTimeout(total=None,sock_connect=15)) as session:
+    async with aiohttp.ClientSession(trust_env=True,timeout=aiohttp.ClientTimeout(total=None,connect=10,sock_connect=10)) as session:
         async with session.ws_connect(url,heartbeat=15,max_msg_size=262144) as ws:
             sub=subscription(id,s)
             if sub:await ws.send_json(sub)
@@ -230,9 +230,50 @@ async def ticker_stream(id,s,emit):
                 last=time.monotonic()
                 emit(dict(ts=ts,price=value),None)
 
+# Only USDT linear swaps with matching last-trade semantics are eligible.
+EXTRA={'kucoin','mexc','htx','whitebit','weex','phemex'}
+async def trade_stream(id,s,emit):
+    import ccxt.pro as pro
+    ex=getattr(pro,IDS[id])({'aiohttp_trust_env':True,'timeout':12000,'newUpdates':True})
+    ex.has['fetchCurrencies']=False
+    try:
+        await asyncio.wait_for(ex.load_markets(),25)
+        symbol=s[:-4]+'/USDT:USDT'
+        m=ex.markets.get(symbol)
+        need(m and m['swap'] and m['linear'] and m['active'] is not False,'Нет контракта')
+        stamp=0
+        while True:
+            trades=await asyncio.wait_for(ex.watch_trades(symbol),45)
+            for x in reversed(trades):
+                if x.get('symbol')!=symbol or not x.get('timestamp'):continue
+                ts=int(x['timestamp'])
+                if ts<stamp or not -1000<=now()-ts<5000:continue
+                price=dec(x['price'])
+                if price>0:
+                    emit(dict(ts=ts,price=price),None)
+                    stamp=ts
+                    break
+    finally:
+        await ex.close()
+
+def channels(path):
+    _,_,asset,venues=path.split('/')
+    ids=set(venues.split(','))
+    need(re.fullmatch('[A-Z0-9]{1,28}USDT',asset) and ids<=(TICKERS.keys()|EXTRA),'Неверная подписка')
+    result={}
+    for i,(status,q,_) in quotes.read(asset,ids).items():
+        result[i]=dict(status=status)
+        if q and -1000<=now()-q['ts']<5000:result[i].update(q)
+    return result
+
 class QuoteHub(Hub):
     async def connect(self,id,s,emit):
-        await ticker_stream(id,s,emit)
+        if id in EXTRA:return await trade_stream(id,s,emit)
+        factor=1000 if s=='FLOKIUSDT' and id in ('binance','bybit') else 1
+        wire='1000'+s if factor==1000 else s
+        def receive(q,_):
+            emit(dict(ts=q['ts'],price=q['price']/factor),None)
+        await ticker_stream(id,wire,receive)
 quotes=QuoteHub()
 
 def quote_snapshot(path):

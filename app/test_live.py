@@ -129,3 +129,54 @@ class Radar(unittest.TestCase):
             x=live.radar(self.path)
             self.assertTrue(x['historyError'])
             self.assertEqual(len(x['rows']),4)
+
+class TileTests(unittest.TestCase):
+    def test_allowed(self):
+        import server
+        for url in server.TILE_URLS.values():self.assertTrue(server.allowed(url))
+        for path in ('/tiles/other:1','/tiles/bybit:-1','/tiles/gate:abc','/tiles/'):
+            with self.assertRaises(ValueError):server.tiles.snapshot(path)
+
+    def test_independent_refresh(self):
+        import threading,server,json,time
+        h=server.TilePool()
+        gate=threading.Event()
+        def load(url,*args):
+            if url==server.TILE_URLS['gate']:gate.wait(4)
+            return 200,b'[{"price":"1"}]','ok'
+        with patch.object(server,'load',side_effect=load) as mock:
+            try:
+                for _ in range(100):
+                    data=json.loads(h.snapshot('/tiles/gate:0,okx:0'))
+                    if 'data' in data['okx'] and mock.call_count==2:break
+                    time.sleep(.01)
+                self.assertTrue(data['gate']['running'])
+                self.assertEqual(data['okx']['data'][0]['price'],'1')
+                same=json.loads(h.snapshot('/tiles/okx:'+str(data['okx']['stamp'])))
+                self.assertNotIn('data',same['okx'])
+                self.assertEqual(mock.call_count,2)
+            finally:gate.set()
+
+    def test_backoff(self):
+        import server,time
+        pool=server.TilePool()
+        row={'start':live.now(),'fails':0}
+        with patch.object(server,'load',return_value=(429,b'{}','HTTP-429')):
+            pool.refresh('bybit',row)
+        self.assertGreater(row['due']-time.monotonic(),119)
+        self.assertIsNone(row['raw'])
+        self.assertFalse(row['running'])
+
+    def test_expiry(self):
+        with patch.object(live.quotes,'read',return_value={'gate':('WS',dict(ts=live.now()-7000,price=10),None)}):
+            self.assertNotIn('price',live.channels('/channels/BTCUSDT/gate')['gate'])
+        with self.assertRaises(ValueError):live.channels('/channels/BTCUSDT/unknown')
+
+    def test_bundle(self):
+        received=[]
+        async def send(i,s,emit):
+            self.assertEqual(s,'1000FLOKIUSDT')
+            emit(dict(ts=live.now(),price=D('0.01377')),None)
+        with patch.object(live,'ticker_stream',send):
+            asyncio.run(live.quotes.connect('binance','FLOKIUSDT',lambda q,_:received.append(q['price'])))
+        self.assertEqual(received,[D('0.00001377')])

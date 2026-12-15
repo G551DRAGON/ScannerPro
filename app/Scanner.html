@@ -556,10 +556,10 @@ body,.watch-btn,.ex-btn{transition:none}.watch-slot.empty .watch-btn{background:
 </div>
 
 <div class="card" id="network" hidden style="padding:13px 15px">
-<div class="flexUI" style="flex-wrap:wrap"><strong id="netmode"></strong><label class="chk"><input type="checkbox" id="streams" checked>WebSocket для последних цен · 6 бирж</label></div>
+<div class="flexUI" style="flex-wrap:wrap"><strong id="netmode"></strong><label class="chk"><input type="checkbox" id="streams" checked>WebSocket для плиток · 6 основных и 6 резервных площадок</label></div>
 <p id="quotes" style="font:600 14px/1.8 system-ui;color:var(--accent);overflow-wrap:anywhere"></p>
-<button disabled class="uiBtn" id="adopt" style="margin-bottom:10px">Сравниваем каналы…</button><div class="noteUI">Пара по качеству связи · сначала доля успешных ответов REST, затем скорость. Цены для справки, включая другие типы рынков.</div><details><summary style="cursor:pointer;font-size:14px">Диагностика сети и сравнение с VPN</summary>
-<p class="noteUI">Показаны успешные ответы REST с распознанными активами и медиана времени запроса. Для сравнения сохрани результат после нескольких обновлений, переключи системный VPN и перезагрузи страницу. Выбери те же площадки. Кнопки сохраняют замер, VPN они не включают.</p>
+<button disabled class="uiBtn" id="adopt" style="margin-bottom:10px">Сравниваем каналы…</button><div class="noteUI">Пара по качеству связи · сначала доля успешных ответов REST, затем скорость. Цены для справки, включая другие типы рынков. «Нет тикера» означает, что в ответе нет цены выбранной монеты. Архив исключён из расчётов. Для FLOKI цена контрактов 1000FLOKI и kFLOKI пересчитана на одну монету.</div><details><summary style="cursor:pointer;font-size:14px">Диагностика сети и сравнение с VPN</summary>
+<p class="noteUI">Показаны успешные ответы REST с распознанными активами и медиана времени запроса. Для сравнения сохрани результат после нескольких обновлений, переключи системный VPN и нажми «Обновить». Выбери те же площадки. Кнопки сохраняют замер, VPN они не включают.</p>
 <button class="uiBtn" id="normalTest">Записать без VPN</button> <button class="uiBtn" id="vpnTest">Записать с VPN</button> <button class="uiBtn" id="copyNet">Скопировать диагностику</button>
 <p id="compare" class="noteUI" style="margin-top:10px"></p><textarea id="logbox" hidden readonly style="width:100%" rows="5"></textarea>
 <div style="overflow:auto"><table id="nettable" style="width:100%;text-align:left;white-space:nowrap;font-size:13px;border-spacing:9px"><thead><tr><th>Биржа</th><th>Канал</th><th>Цена</th><th>REST</th><th>Успехи</th><th>мс</th><th>WebSocket</th></tr></thead><tbody id="netrows"></tbody></table></div></details></div><nav id="jump" aria-label="Перейти к разделу"></nav><div id="toast" hidden role="status"></div>
@@ -938,106 +938,106 @@ const toWhitebit=a=>a.replace("USDT","_USDT"), fromWhitebit=s=>s.replace("_USDT"
 /* ============================================================
    БАТЧ-ЦЕНЫ CEX
    ============================================================ */
-async function fetchPricesBybit(){
-  const r = await fetchT("https://api.bybit.com/v5/market/tickers?category=linear");
+async function fetchPricesBybit(get=fetchT){
+  const r = await get("https://api.bybit.com/v5/market/tickers?category=linear");
   if(!r.ok) throw new Error("Bybit "+r.status);
   const j = await r.json(); const m = {};
   for(const it of (j?.result?.list||[])){const p=parseFloat(it.lastPrice); if(Number.isFinite(p)&&p>0)m[it.symbol]=p;}
   return m;
 }
-async function fetchPricesOkx(){
-  const r = await fetchT("https://www.okx.com/api/v5/market/tickers?instType=SWAP");
+async function fetchPricesOkx(get=fetchT){
+  const r = await get("https://www.okx.com/api/v5/market/tickers?instType=SWAP");
   if(!r.ok) throw new Error("OKX "+r.status);
   const j = await r.json(); const m = {};
   for(const it of (j?.data||[])){const p=parseFloat(it.last); if(Number.isFinite(p)&&p>0)m[fromOkx(it.instId)]=p;}
   return m;
 }
-async function fetchPricesBinance(){
-  const r = await fetchT("https://fapi.binance.com/fapi/v1/ticker/price");
+async function fetchPricesBinance(get=fetchT){
+  const r = await get("https://fapi.binance.com/fapi/v1/ticker/price");
   if(!r.ok) throw new Error("Binance "+r.status);
   const j = await r.json(); const m = {};
   for(const it of (Array.isArray(j)?j:[])){const p=parseFloat(it.price); if(Number.isFinite(p)&&p>0)m[it.symbol]=p;}
   return m;
 }
-async function fetchPricesBitget(){
-  const r = await fetchT("https://api.bitget.com/api/v2/mix/market/tickers?productType=USDT-FUTURES");
+async function fetchPricesBitget(get=fetchT){
+  const r = await get("https://api.bitget.com/api/v2/mix/market/tickers?productType=USDT-FUTURES");
   if(!r.ok) throw new Error("Bitget "+r.status);
   const j = await r.json(); const m = {};
   for(const it of (j?.data||[])){const p=parseFloat(it.lastPr); if(Number.isFinite(p)&&p>0)m[it.symbol]=p;}
   return m;
 }
-async function fetchPricesGate(){
-  const r = await fetchT("https://api.gateio.ws/api/v4/futures/usdt/tickers");
+async function fetchPricesGate(get=fetchT){
+  const r = await get("https://api.gateio.ws/api/v4/futures/usdt/tickers");
   if(!r.ok) throw new Error("Gate "+r.status);
   const j = await r.json(); const m = {};
   for(const it of (Array.isArray(j)?j:[])){const p=parseFloat(it.last); if(Number.isFinite(p)&&p>0)m[fromGate(it.contract)]=p;}
   return m;
 }
-async function fetchPricesMexc(){
-  const r = await fetchT("https://contract.mexc.com/api/v1/contract/ticker");
+async function fetchPricesMexc(get=fetchT){
+  const r = await get("https://contract.mexc.com/api/v1/contract/ticker");
   if(!r.ok) throw new Error("MEXC "+r.status);
   const j = await r.json(); const m = {};
   for(const it of (j?.data||[])){const p=parseFloat(it.lastPrice); if(Number.isFinite(p)&&p>0)m[fromMexc(it.symbol)]=p;}
   return m;
 }
-async function fetchPricesBingx(){
-  const r = await fetchT("https://open-api.bingx.com/openApi/swap/v1/ticker/price");
+async function fetchPricesBingx(get=fetchT){
+  const r = await get("https://open-api.bingx.com/openApi/swap/v1/ticker/price");
   if(!r.ok) throw new Error("BingX "+r.status);
   const j = await r.json(); const m = {};
   for(const it of (j?.data||[])){const p=parseFloat(it.price); if(Number.isFinite(p)&&p>0)m[fromBingx(it.symbol)]=p;}
   return m;
 }
-async function fetchPricesKucoin(){
-  const r = await fetchT("https://api-futures.kucoin.com/api/v1/contracts/active");
+async function fetchPricesKucoin(get=fetchT){
+  const r = await get("https://api-futures.kucoin.com/api/v1/contracts/active");
   if(!r.ok) throw new Error("KuCoin "+r.status);
   const j = await r.json(); const m = {};
   for(const it of (j?.data||[])){const p=parseFloat(it.lastTradePrice); if(Number.isFinite(p)&&p>0)m[fromKucoin(it.symbol).replace(/^XBT/,"BTC")]=p;}
   return m;
 }
-async function fetchPricesHtx(){
-  const r = await fetchT("https://api.hbdm.com/linear-swap-ex/market/detail/batch_merged");
+async function fetchPricesHtx(get=fetchT){
+  const r = await get("https://api.hbdm.com/linear-swap-ex/market/detail/batch_merged");
   if(!r.ok) throw new Error("HTX "+r.status);
   const j = await r.json(); const m = {};
   for(const it of (j?.ticks||[])){const p=parseFloat(it.close); if(it.business_type==="swap"&&it.trade_partition==="USDT"&&Number.isFinite(p)&&p>0)m[fromHtx(it.contract_code)]=p;}
   return m;
 }
-async function fetchPricesBitunix(){
-  const r = await fetchT("https://fapi.bitunix.com/api/v1/futures/market/tickers");
+async function fetchPricesBitunix(get=fetchT){
+  const r = await get("https://fapi.bitunix.com/api/v1/futures/market/tickers");
   if(!r.ok) throw new Error("Bitunix "+r.status);
   const j = await r.json(); const m = {};
   for(const it of (j?.data||[])){const p=parseFloat(it.lastPrice); if(Number.isFinite(p)&&p>0)m[it.symbol]=p;}
   return m;
 }
-async function fetchPricesCrypto(){
-  const r = await fetchT("https://api.crypto.com/exchange/v1/public/get-tickers");
+async function fetchPricesCrypto(get=fetchT){
+  const r = await get("https://api.crypto.com/exchange/v1/public/get-tickers");
   if(!r.ok) throw new Error("Crypto.com "+r.status);
   const j = await r.json(); const m = {};
   for(const it of (j?.result?.data||[])){const p=parseFloat(it.a); if(Number.isFinite(p)&&p>0)m[fromCrypto(it.i)]=p;}
   return m;
 }
-async function fetchPricesDeribit(){
-  const r = await fetchT("https://www.deribit.com/api/v2/public/get_book_summary_by_currency?currency=BTC&kind=future");
+async function fetchPricesDeribit(get=fetchT){
+  const r = await get("https://www.deribit.com/api/v2/public/get_book_summary_by_currency?currency=BTC&kind=future");
   if(!r.ok) throw new Error("Deribit "+r.status);
   const j = await r.json(); const m = {};
   for(const it of (j?.result||[])){const p=parseFloat(it.last); if(Number.isFinite(p)&&p>0)m[fromDeribit(it.instrument_name)]=p;}
   return m;
 }
-async function fetchPricesWhitebit(){
-  const r = await fetchT("https://whitebit.com/api/v4/public/futures");
+async function fetchPricesWhitebit(get=fetchT){
+  const r = await get("https://whitebit.com/api/v4/public/futures");
   if(!r.ok) throw new Error("WhiteBIT "+r.status);
   const j = await r.json(); const m = {};
   for(const it of (Array.isArray(j)?j:j?.result||[])){const p=parseFloat(it.last_price); if(Number.isFinite(p)&&p>0&&it.ticker_id?.endsWith("_PERP"))m[it.ticker_id.replace("_PERP","USDT")]=p;}
   return m;
 }
-async function fetchPricesWeex(){
-  const r = await fetchT("https://api-contract.weex.com/capi/v2/market/tickers");
+async function fetchPricesWeex(get=fetchT){
+  const r = await get("https://api-contract.weex.com/capi/v2/market/tickers");
   if(!r.ok) throw new Error("WEEX "+r.status);
   const j = await r.json(); const m = {};
   for(const it of (j?.data||[])){const p=parseFloat(it.last); if(Number.isFinite(p)&&p>0)m[it.symbol]=p;}
   return m;
 }
-async function fetchPricesPhemex(){
-  const r = await fetchT("https://api.phemex.com/md/v1/ticker/24hr/all");
+async function fetchPricesPhemex(get=fetchT){
+  const r = await get("https://api.phemex.com/md/v1/ticker/24hr/all");
   if(!r.ok) throw new Error("Phemex "+r.status);
   const j=await r.json();const m={};for(const it of (j?.result||[])){const p=parseFloat(it.lastRp);if(p>0)m[it.symbol]=p;}
   return m;
@@ -1046,8 +1046,8 @@ async function fetchPricesPhemex(){
 /* ============================================================
    DEX-ФЕТЧЕРЫ
    ============================================================ */
-async function fetchPricesHyperliquid(){
-  const r = await fetchT("https://api.hyperliquid.xyz/info", {
+async function fetchPricesHyperliquid(get=fetchT){
+  const r = await get("https://api.hyperliquid.xyz/info", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ type: "allMids" })
@@ -1057,12 +1057,12 @@ async function fetchPricesHyperliquid(){
   const m = {};
   for(const [sym, pStr] of Object.entries(j)){
     const p = parseFloat(pStr);
-    if(Number.isFinite(p) && p > 0) m[sym.toUpperCase() + "USDT"] = p;
+    if(Number.isFinite(p) && p > 0) m[(/^k(FLOKI|PEPE|SHIB|BONK)$/.test(sym)?sym:sym.toUpperCase()) + "USDT"] = p;
   }
   return m;
 }
-async function fetchPricesDydx(){
-  const r = await fetchT("https://indexer.dydx.trade/v4/perpetualMarkets");
+async function fetchPricesDydx(get=fetchT){
+  const r = await get("https://indexer.dydx.trade/v4/perpetualMarkets");
   if(!r.ok) throw new Error("dYdX "+r.status);
   const j = await r.json();
   const m = {};
@@ -1076,8 +1076,8 @@ async function fetchPricesDydx(){
   }
   return m;
 }
-async function fetchPricesJupiter(){
-  const r = await fetchT("https://perps-api.jup.ag/v1/prices");
+async function fetchPricesJupiter(get=fetchT){
+  const r = await get("https://perps-api.jup.ag/v1/prices");
   if(!r.ok) throw new Error("Jupiter "+r.status);
   const j = await r.json();
   const m = {};
@@ -1089,8 +1089,8 @@ async function fetchPricesJupiter(){
   }
   return m;
 }
-async function fetchPricesGmx(){
-  const r = await fetchT("https://api.gmx.io/prices");
+async function fetchPricesGmx(get=fetchT){
+  const r = await get("https://api.gmx.io/prices");
   if(!r.ok) throw new Error("GMX "+r.status);
   const j = await r.json();
   const m = {};
@@ -1100,8 +1100,8 @@ async function fetchPricesGmx(){
   }
   return m;
 }
-async function fetchPricesRaydium(){
-  const r = await fetchT("https://api.raydium.io/v2/main/pairs");
+async function fetchPricesRaydium(get=fetchT){
+  const r = await get("https://api.raydium.io/v2/main/pairs");
   if(!r.ok) throw new Error("Raydium "+r.status);
   const j = await r.json();
   const m = {};
@@ -1631,14 +1631,15 @@ function renderTiles(prices){
  for(const {id,v,ts,feed,series} of rows){
  const n=tileNodes.get(id)||newTile(id),pin=favorites.has(id),role=id===state.a?'a':id===state.b?'b':'',good=v>0
  const link=links[id],conn=subscribed[id]
- const route=good?feed+' · '+quoteAge(ts,now):series.time?'Архив · '+quoteAge(series.time,now):link.running?'Запрос · '+quoteAge(link.started,now):link.fail?'Повтор '+Math.max(0,Math.ceil((link.next-now)/1000))+' с':'Нет цены'
- const key=[asset,v,role,pin,feed,ts,route,conn?.note,good&&pool.includes(id)?avg:'',links[id].note].join(':')
+ const absent=link.data&&now-link.since<12000&&!link.data[asset]
+ const route=good?feed+' · '+quoteAge(ts,now):absent?'Нет тикера':series.time?'Архив · '+quoteAge(series.time,now):link.localError?'Нет сервера':/^HTTP-(403|404|429|451)/.test(link.note)?link.note:link.running?'Запрос · '+quoteAge(link.started,now):link.fail?'Повтор '+Math.max(0,Math.ceil((link.next-now)/1000))+' с':link.note==='Нет совпадений с каталогом'?'Нет тикера':'Нет цены'
+ const key=[asset,v,role,pin,feed,ts,route,relayNotes[id],conn?.note,good&&pool.includes(id)?avg:'',links[id].note].join(':')
  if(n.key===key)continue
  n.key=key;n.node.dataset.role=role;n.node.classList.toggle('empty',!good)
  setText(n.pin,pin?'★':'☆');n.pin.setAttribute('aria-pressed',pin)
  for(let r of ['a','b'])n[r].setAttribute('aria-pressed',role===r)
  setText(n.route,route)
- n.route.title=(feed==='WS²'?'WebSocket через локальный сервер':feed==='WS'?'Время биржи':'Возраст от начала запроса REST')+' · '+(conn?.note||'')+' · '+link.note
+ n.route.title=!good?link.note+' · '+channelInfo(id):(feed==='WS²'?'WebSocket через локальный сервер':feed==='WS'?'Время биржи':'Возраст от начала запроса REST')+' · '+channelInfo(id)+' · '+link.note
  n.node.dataset.source=good?(feed==='WS²'?'WS':feed):'offline'
  setText(n.price,fmtPrice(good?v:series.points.at(-1)));n.price.disabled=!good
  const pct=good&&pool.includes(id)&&values.length>1?(v/avg-1)*100:null
@@ -1794,7 +1795,7 @@ function recordPoint(now){
  let p=getPlot()
  if(state.a===state.b||!(state.priceA>0&&state.priceB>0))return
  const times=[state.a,state.b].map(id=>{return activeQuote(id,state.asset,now)?.time??links[id].since})
- if(!times.every(t=>t>0&&now-t<18000)||Math.abs(times[0]-times[1])>5000)return
+ if(!times.every(t=>t>0&&now-t<12000)||Math.abs(times[0]-times[1])>5000)return
  let mark=Math.max(...times)
  if(mark===p.mark||now-(p.live.at(-1)?.t||0)<1800)return
  p.mark=mark;p.live.push(makePoint(now,state.priceA,state.priceB))
@@ -1997,7 +1998,7 @@ async function poll(id){
  const x=links[id];if(x.running)return
  x.running=true;x.started=Date.now();const start=performance.now()
  try{
- let m=await PRICE_FETCHERS[id](),n=ASSETS.filter(a=>m[a]>0).length
+ let m=normalizedPrices(await PRICE_FETCHERS[id]()),n=ASSETS.filter(a=>m[a]>0).length
  if(!n)throw Error('Нет совпадений с каталогом')
  if(performance.now()-start>=18000)throw Error('Ответ устарел')
  x.since=x.started;x.data=m;x.note=n+' активов';x.fail=0;x.ok++
@@ -2020,43 +2021,101 @@ const specs={
  okx:['wss://ws.okx.com:8443/ws/v5/public',a=>({op:'subscribe',args:[{channel:'tickers',instId:toOkx(a)}]}),(m,a)=>m.arg?.instId===toOkx(a)?[m.data?.[0]?.last,m.data?.[0]?.ts]:[]],
  bitget:['wss://ws.bitget.com/v2/ws/public',a=>({op:'subscribe',args:[{channel:'ticker',instType:'USDT-FUTURES',instId:a}]}),(m,a)=>m.arg?.instId===a?[m.data?.[0]?.lastPr,m.data?.[0]?.ts||m.ts]:[]],
  binance:['wss://fstream.binance.com/market/ws/',null,(m,a)=>m.s===a?[m.p,m.T]:[]]}
+const extraTicks=['kucoin','mexc','htx','whitebit','weex','phemex']
+const tickVenues=[...Object.keys(specs),...extraTicks]
+function normalizedPrices(m){
+ for(const base of ['FLOKI','PEPE','SHIB','BONK']){
+  const symbol=base+'USDT'
+  const bundled=m['1000'+symbol]||m['k'+symbol]
+  if(!m[symbol]&&bundled>0)m[symbol]=bundled/1000
+ }
+ return m
+}
+const wireAsset=(i,s)=>s==='FLOKIUSDT'&&['binance','bybit'].includes(i)?'1000'+s:s
+let batchCtrl=null,batchNext=0
+async function batchPoll(){
+ const ids=grouped()
+ if(!local||batchCtrl||!ids.length||Date.now()<batchNext)return
+ const ctrl=batchCtrl=new AbortController(),timer=setTimeout(()=>ctrl.abort(),4500)
+ try{
+  const path=ids.map(i=>i+':'+(links[i].stamp||0)).join(',')
+  const resp=await fetch('/tiles/'+path,{headers:{'X-Scanner':'1'},signal:ctrl.signal,cache:'no-store'})
+  if(!resp.ok)throw Error('HTTP '+resp.status)
+  const rows=await resp.json()
+  for(const id of ids){
+   const r=rows[id],x=links[id]
+   if(!r)continue
+   x.running=r.running;x.started=r.start;x.next=Date.now()+r.retry;x.localError=false
+   if(!r.stamp||r.stamp===x.stamp)continue
+   x.stamp=r.stamp;x.n++
+   try{
+    if(!r.data)throw Error(r.note)
+    const m=normalizedPrices(await PRICE_FETCHERS[id](async()=>({ok:true,json:async()=>r.data})))
+    const n=ASSETS.filter(a=>m[a]>0).length
+    if(!n)throw Error('Нет совпадений с каталогом')
+    if(Date.now()-r.stamp>=12000)throw Error('Медленный ответ')
+    x.data=m;x.since=r.stamp;x.note=n+' активов';x.ok++;x.fail=0
+    x.samples.push(r.ms);if(x.samples.length>20)x.samples.shift()
+   }catch(e){x.fail++;x.note=String(e.message).slice(0,55)}
+  }
+ }catch{
+  for(const id of ids){links[id].localError=true;links[id].running=false}
+ }finally{clearTimeout(timer);batchCtrl=null;batchNext=Date.now()+550;dirty=true}
+}
+const backups={},relayNotes={}
+function channelInfo(id){
+ const w=subscribed[id],now=Date.now()
+ const status=w?(w.retry?w.note+' · повтор '+Math.max(0,Math.ceil((w.retry-now)/1000))+' с':w.note):'—'
+ return status+(relayNotes[id]?' / WS² '+relayNotes[id]:'')
+}
 const relayData={},missingSince={}
 let relayRequest=null
 function directQuote(id,asset,now){
  const q=socketData[id]
- return subscribed[id]?.ws?.readyState===1&&q?.asset===asset&&now-q.time<8000&&now-q.time>=-1000?q:null
+ return subscribed[id]?.ws?.readyState===1&&q?.asset===asset&&now-q.time<5000&&now-q.time>=-1000?q:null
 }
 function activeQuote(id,asset,now){
- const direct=directQuote(id,asset,now),relay=relayData[id]
- if($('streams').checked&&relay?.asset===asset&&now-relay.time<5000&&now-relay.time>=-1000&&(!direct||relay.time>direct.time))return relay
- return direct
+ if(!$('streams').checked)return null
+ const direct=directQuote(id,asset,now),relay=relayData[id],x=links[id]
+ const q=relay?.asset===asset&&now-relay.time<5000&&now-relay.time>=-1000&&(!direct||relay.time>direct.time)?relay:direct
+ if(!q||x.data?.[asset]>0&&x.since>q.time&&now-q.time>1500)return null
+ if(historyPrices.get(id)?.asset===asset&&historyPrices.get(id).time>q.time)return null
+ if([socketData[id],relay].some(v=>v?.asset===asset&&v.time>q.time))return null
+ return q
 }
 async function relayPoll(){
  if(!local||document.hidden||relayRequest)return
  const asset=state.asset,now=Date.now(),ids=[]
- for(const id of Object.keys(specs)){
-  if(!$('streams').checked||!enabledExchanges.has(id)||directQuote(id,asset,now)){
-   delete missingSince[id]
-   if(!$('streams').checked||!enabledExchanges.has(id))delete relayData[id]
-   continue
+ if(!/^[A-Z0-9]{1,28}USDT$/.test(asset))return
+ for(const id of tickVenues){
+  if(!$('streams').checked||!enabledExchanges.has(id)){
+   delete missingSince[id];delete relayData[id];delete backups[id];delete relayNotes[id];continue
   }
-  if(missingSince[id]?.asset!==asset)missingSince[id]={asset,since:now}
-  if(now-missingSince[id].since>=3000)ids.push(id)
+  if(missingSince[id]?.asset!==asset){
+   missingSince[id]={asset,since:now};delete backups[id];delete relayNotes[id]
+  }
+  const q=directQuote(id,asset,now),x=links[id]
+  if(extraTicks.includes(id)){
+   if(x.fail||now-x.since>7000&&now-missingSince[id].since>3500)backups[id]=now+30000
+  }else if(q?now-q.time>1500:subscribed[id]?.retry||now-missingSince[id].since>=1000)backups[id]=now+25000
+  if(backups[id]>now)ids.push(id)
+  else delete relayNotes[id]
  }
  if(!ids.length)return
  const ctrl=relayRequest=new AbortController(),timer=setTimeout(()=>ctrl.abort(),2800)
  try{
-  const resp=await fetch('/quotes/'+asset+'/'+ids.join(','),{headers:{'X-Scanner':'1'},signal:ctrl.signal,cache:'no-store'})
+  const resp=await fetch('/channels/'+asset+'/'+ids.join(','),{headers:{'X-Scanner':'1'},signal:ctrl.signal,cache:'no-store'})
   if(!resp.ok)return
   const rows=await resp.json()
   if(state.asset!==asset||!$('streams').checked)return
   for(const id of ids){
    const q=rows[id]
-   if(!q||!enabledExchanges.has(id)||!Number.isFinite(+q.price)||+q.price<=0)continue
+   relayNotes[id]=q?.status||"Нет ответа"
+   if(!q||!Number.isFinite(+q.ts)||!enabledExchanges.has(id)||!Number.isFinite(+q.price)||+q.price<=0)continue
    if(relayData[id]?.asset===asset&&relayData[id].time>=q.ts)continue
    relayData[id]={asset,time:+q.ts,price:+q.price,relay:true};dirty=true
   }
- }catch{}finally{clearTimeout(timer);relayRequest=null}
+ }catch{for(const id of ids)relayNotes[id]='Сервер недоступен'}finally{clearTimeout(timer);relayRequest=null}
 }
 setInterval(relayPoll,500)
 function quoteAge(ts,now){
@@ -2079,10 +2138,11 @@ async function tickerMessage(id,x,ws,asset,decode,frame){
   if(msg.error||msg.event==='error'||(msg.code&&+msg.code!==0)){
    x.note='Ошибка подписки';ws.close();return
   }
-  const [v,ts]=decode(msg,asset)
+  const wire=wireAsset(id,asset),[rawPrice,ts]=decode(msg,wire)
+  const v=wire===asset?rawPrice:+rawPrice/1000
   if(!(Number.isFinite(+v)&&+v>0))return
   const now=Date.now(),age=now-Number(ts)
-  if(!Number.isFinite(age)||age>=8000||age< -1000){x.note='Задержка / часы';return}
+  if(!Number.isFinite(age)||age>=5000||age< -1000){x.note='Задержка / часы';return}
   if(socketData[id]?.asset===asset&&socketData[id].time>+ts)return
   if(x.note!=='поток'&&links[id].data?.[asset]>0&&links[id].since>+ts&&age>1500)return
   socketData[id]={asset,price:+v,time:+ts}
@@ -2098,7 +2158,7 @@ function sockets(){
   }
   if(!$('streams').checked||!enabledExchanges.has(id))continue
   if(old?.ws){
-   if(performance.now()-old.last>(old.ws.readyState===0?15000:20000)){
+   if(performance.now()-old.last>(old.ws.readyState===0?10000:14000)){
     const dead=old.ws;old.lost('Нет данных');dead.close()
    }
    continue
@@ -2108,16 +2168,16 @@ function sockets(){
   x.lost=note=>{
    if(subscribed[id]!==x||x.retry)return
    x.ws=null;x.note=note
-   x.retry=Date.now()+Math.min(60000,2000*2**Math.min(5,x.fail++))+Math.random()*800
+   x.retry=Date.now()+Math.min(15000,1000*2**Math.min(5,x.fail++))+Math.random()*800
    // The last timestamp prevents switching back to an older REST snapshot.
    dirty=true
   }
   try{
-   const ws=x.ws=new WebSocket(url+(subscribe?'':asset.toLowerCase()+'@aggTrade'))
+   const ws=x.ws=new WebSocket(url+(subscribe?'':wireAsset(id,asset).toLowerCase()+'@aggTrade'))
    ws.onopen=()=>{
     if(subscribed[id]!==x||x.ws!==ws)return
     x.last=performance.now();x.note='ожидание цены'
-    if(subscribe)ws.send(JSON.stringify(subscribe(asset)))
+    if(subscribe)ws.send(JSON.stringify(subscribe(wireAsset(id,asset))))
    }
    ws.onmessage=e=>tickerMessage(id,x,ws,asset,decode,e.data)
    ws.onclose=e=>x.lost('Закрыт '+e.code)
@@ -2135,21 +2195,31 @@ function snapshot(){
  const m={},now=Date.now()
  for(const id of grouped()){
   const x=links[id],v=activeQuote(id,state.asset,now)
-  if(x.data&&now-x.since<18000)m[id]=x.data
+  if(x.data&&now-x.since>=0&&now-x.since<12000)m[id]=x.data
   if(v)m[id]={__proto__:m[id]||null,[state.asset]:v.price}
   else if(m[id]&&[socketData[id],relayData[id]].some(q=>q?.asset===state.asset&&x.since<q.time))
    m[id]={__proto__:m[id],[state.asset]:undefined}
  }
  return m
 }
-window.addEventListener('online',()=>{
+function restoreTiles(){
+ batchNext=0
+ for(const id of grouped()){
+  const w=subscribed[id]
+  if(w?.ws&&!directQuote(id,state.asset,Date.now())){
+   const dead=w.ws;w.lost('Переподключение');dead.close()
+  }
+ }
+
  for(const id of grouped()){
   const x=links[id],ws=subscribed[id]
   if(!/403|429|451|404/.test(x.note))x.next=Date.now()+Math.random()*700
   if(ws&&!ws.ws)ws.retry=Date.now()+Math.random()*900
  }
- dirty=true
-})
+ dirty=true;tick();relayPoll()
+}
+window.addEventListener('online',restoreTiles)
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)restoreTiles()})
 function pairKey(){return [state.asset,state.a,state.b].join(':')}
 function display(){
  const now=Date.now(),prices=snapshot(),asset=state.asset,active=grouped()
@@ -2178,7 +2248,7 @@ function display(){
  if(!prices[state.a]?.[asset])state.fundingA=null
  if(!prices[state.b]?.[asset])state.fundingB=null
  cache.prices={data:prices,ts:now}
- const full=active.map(id=>id+':'+(links[id].data&&now-links[id].since<18000?links[id].since:0)).join('|')+':'+asset+':'+(settings.onlyAB?pairKey():'all')
+ const full=active.map(id=>id+':'+(links[id].data&&now-links[id].since<12000?links[id].since:0)).join('|')+':'+asset+':'+(settings.onlyAB?pairKey():'all')
  const quote=active.map(id=>prices[id]?.[asset]).join(',')
  const current=[pairKey(),prices[state.a]?.[asset],prices[state.b]?.[asset],state.fundingA,state.fundingB,state.intervalA,state.intervalB,settings.deposit,settings.leverage,settings.fee,settings.holdHours].join('|')
  if(lastActive!==current){lastActive=current;render(prices)}
@@ -2192,7 +2262,7 @@ function display(){
  const rect=el.chartWrap.getBoundingClientRect()
  if(rect.width>0&&rect.top<innerHeight+180&&rect.bottom>=-180)renderChart()
  }
- const count=Object.keys(prices).length,streamCount=ready.filter(i=>activeQuote(i,asset,now)).length
+ const count=active.filter(i=>prices[i]?.[asset]>0||links[i].data&&now-links[i].since<12000).length,streamCount=ready.filter(i=>activeQuote(i,asset,now)).length
  const leaders=best.filter(id=>links[id].ok>=2).slice(0,2)
  $('adopt').disabled=leaders.length!==2
  $('adopt').textContent=leaders.length===2?'Выбрать A/B · '+leaders.map(id=>EX_NAMES[id]).join(' + '):'Сравниваем каналы…'
@@ -2202,12 +2272,12 @@ function display(){
  if($('network').hidden)return
  $('quotes').textContent=ready.map(id=>EX_NAMES[id]+'  '+fmtPrice(prices[id][asset])).join('　 ·　 ')||'Нет свежих цен выбранного актива'
  if(!$('network').querySelector('details').open)return
- $('netrows').innerHTML=active.map(id=>{let x=links[id],ws=subscribed[id],w=activeQuote(id,asset,now);return '<tr><td>'+EX_NAMES[id]+'</td><td>'+(w?(w.relay?'WS²':'WS'):prices[id]?.[asset]?'REST':'—')+'</td><td>'+fmtPrice(prices[id]?.[asset])+'</td><td>'+(x.running?'Запрос · '+quoteAge(x.started,now):x.note.replace(/[<>]/g,''))+'</td><td>'+x.ok+'/'+x.n+'</td><td>'+(median(x.samples)||'—')+'</td><td>'+(ws?(w?'поток':ws.retry?'Повтор '+Math.max(0,Math.ceil((ws.retry-now)/1000))+' с':ws.note==='поток'?'пауза':ws.note):'—')+'</td></tr>'}).join('')
+ $('netrows').innerHTML=active.map(id=>{let x=links[id],ws=subscribed[id],w=activeQuote(id,asset,now);return '<tr><td>'+EX_NAMES[id]+'</td><td>'+(w?(w.relay?'WS²':'WS'):prices[id]?.[asset]?'REST':'—')+'</td><td>'+fmtPrice(prices[id]?.[asset])+'</td><td>'+(x.localError?'Нет сервера':(x.running?'Запрос · '+quoteAge(x.started,now)+' / ':'')+x.note.replace(/[<>]/g,'')+(x.data&&!x.data[asset]?' · нет тикера':''))+'</td><td>'+x.ok+'/'+x.n+'</td><td>'+(median(x.samples)||'—')+'</td><td>' +channelInfo(id).replace(/[<>]/g,'')+'</td></tr>'}).join('')
 }
 function tick(){
  try{
  sockets()
- for(let id of grouped())if(Date.now()>=links[id].next)poll(id)
+ if(local)batchPoll();else for(let id of grouped())if(Date.now()>=links[id].next)poll(id)
  display();dirty=false;lastRender=Date.now();el.err.textContent=''
  }catch(e){el.err.textContent=e.message}
 }
@@ -2251,7 +2321,7 @@ el.chartSvg.addEventListener("touchstart",handleChartMove,{passive:true}); el.ch
   const h=()=>{ readSettingsFromDOM(); lastFull="";scanAllAssets(cache.prices.data);renderArb(); calcProfit(); updateWatchlistMetrics(); };
   node.addEventListener('input',h); node.addEventListener('change',h);
 });
-el.refreshBtn.addEventListener("click",()=>{ for(let id of grouped())if(!/403|429|451/.test(links[id].note))links[id].next=0;refreshFunding=0;cache.funding={};cache.intervals={}; el.statusText.textContent="Принудительное обновление…"; tick(); });
+el.refreshBtn.addEventListener("click",()=>{restoreTiles(); for(let id of grouped())if(!/403|429|451/.test(links[id].note))links[id].next=0;refreshFunding=0;cache.funding={};cache.intervals={}; el.statusText.textContent="Принудительное обновление…"; tick(); });
 
 /* ============================================================
    START

@@ -14,11 +14,12 @@ class Fixed(req.HTTPRedirectHandler):
     def redirect_request(self,*a):return None
 def allowed(url):
     return any(re.fullmatch(pattern,url) for pattern in rules)
-def load(url,meta):
+def reject_constant(value):raise ValueError(value)
+def load(url,meta,gate=limit):
     if not allowed(url):return 400,b'{}','URL'
     payload=None
     if url=='https://api.hyperliquid.xyz/info':payload=json.dumps({'type':'metaAndAssetCtxs' if meta else 'allMids'}).encode()
-    if not limit.acquire(timeout=3):return 503,b'{}','busy'
+    if not gate.acquire(timeout=3):return 503,b'{}','busy'
     try:
         request=req.Request(url,data=payload,headers={'Accept':'application/json','Content-Type':'application/json','User-Agent':'ScannerLive/1.0'})
         with req.build_opener(Fixed).open(request,timeout=10) as res:
@@ -26,15 +27,94 @@ def load(url,meta):
             if len(data)>12*1024*1024:return 502,b'{}','oversize'
             if res.headers.get('Date') and not meta and 'funding' not in url and 'instruments-info' not in url:
                 try:
-                    if time.time()-parsedate_to_datetime(res.headers['Date']).timestamp()>60:return 502,b'{}','old-response'
+                    if time.time()-parsedate_to_datetime(res.headers['Date']).timestamp()>(12 if gate is not limit else 60):return 502,b'{}','old-response'
                 except (TypeError,ValueError):pass
-            json.loads(data)
+            json.loads(data.decode("utf8"),parse_constant=reject_constant)
             return 200,data,'ok'
     except HTTPError as e:return (e.code if e.code>=400 else 502),b'{}','HTTP-'+str(e.code)
     except URLError as e:return 502,b'{}',type(e.reason).__name__
     except TimeoutError:return 504,b'{}','timeout'
     except (ValueError,OSError) as e:return 502,b'{}',type(e).__name__
-    finally:limit.release()
+    finally:gate.release()
+TILE_URLS={
+    'bybit':'https://api.bybit.com/v5/market/tickers?category=linear',
+    'okx':'https://www.okx.com/api/v5/market/tickers?instType=SWAP',
+    'binance':'https://fapi.binance.com/fapi/v1/ticker/price',
+    'bitget':'https://api.bitget.com/api/v2/mix/market/tickers?productType=USDT-FUTURES',
+    'gate':'https://api.gateio.ws/api/v4/futures/usdt/tickers',
+    'mexc':'https://contract.mexc.com/api/v1/contract/ticker',
+    'bingx':'https://open-api.bingx.com/openApi/swap/v1/ticker/price',
+    'kucoin':'https://api-futures.kucoin.com/api/v1/contracts/active',
+    'htx':'https://api.hbdm.com/linear-swap-ex/market/detail/batch_merged',
+    'bitunix':'https://fapi.bitunix.com/api/v1/futures/market/tickers',
+    'crypto':'https://api.crypto.com/exchange/v1/public/get-tickers',
+    'deribit':'https://www.deribit.com/api/v2/public/get_book_summary_by_currency?currency=BTC&kind=future',
+    'whitebit':'https://whitebit.com/api/v4/public/futures',
+    'weex':'https://api-contract.weex.com/capi/v2/market/tickers',
+    'phemex':'https://api.phemex.com/md/v1/ticker/24hr/all',
+    'hyperliquid':'https://api.hyperliquid.xyz/info',
+    'dydx':'https://indexer.dydx.trade/v4/perpetualMarkets',
+    'jupiter':'https://perps-api.jup.ag/v1/prices',
+    'gmx':'https://api.gmx.io/prices',
+    'raydium':'https://api.raydium.io/v2/main/pairs',
+}
+
+# Browser requests never wait for an exchange. One shared REST request per venue.
+import threading,queue
+class TilePool:
+    def __init__(self):
+        self.lock=threading.Lock()
+        self.rows={}
+        self.pending=queue.Queue()
+        self.gate=BoundedSemaphore(10)
+        self.workers=0
+    def worker(self):
+        while True:
+            i,row=self.pending.get()
+            with self.lock:row['start']=live.now()
+            self.refresh(i,row)
+    def refresh(self,i,row):
+        start=time.monotonic()
+        try:
+            code,data,status=load(TILE_URLS[i],False,self.gate)
+            if code==200 and len(data)>4_000_000:code,status=502,'oversize'
+            if code==200 and live.now()-row['start']>=12000:code,status=502,'Ответ устарел'
+        except Exception as e:
+            code,status=502,type(e).__name__
+        with self.lock:
+            elapsed=time.monotonic()-start
+            delay=max(1.5,5-elapsed) if code==200 else 120 if code in (403,404,429,451) else min(15,1.5*2**min(4,row['fails']))
+            row.update(running=False,stamp=row['start'],note=status,ms=round(elapsed*1000),
+                       fails=0 if code==200 else row['fails']+1,due=time.monotonic()+delay+live.random.random()*.4,
+                       raw=data if code==200 else None)
+    def snapshot(self,path):
+        args=path.split('/')[-1].split(',')
+        if len(args)>len(TILE_URLS) or not all(re.fullmatch('[a-z]+:[0-9]{1,16}',x) for x in args):raise ValueError()
+        ids=dict(x.split(':') for x in args)
+        if not ids.keys()<=TILE_URLS.keys():raise ValueError()
+        result={}
+        with self.lock:
+            for i,seen in ids.items():
+                row=self.rows.setdefault(i,dict(running=False,stamp=0,note='Ожидание',ms=0,fails=0,due=0,raw=None))
+                if not row['running'] and time.monotonic()>=row['due']:
+                    row.update(start=live.now(),running=True)
+                    self.pending.put((i,row))
+                    if self.workers<min(10,len(self.rows)):
+                        threading.Thread(target=self.worker,daemon=True).start()
+                        self.workers+=1
+                item={k:row[k] for k in ('start','stamp','note','ms','running')}
+                item['retry']=max(0,round((row['due']-time.monotonic())*1000))
+                if row['raw'] and row['stamp']!=int(seen):item['raw']=row['raw']
+                result[i]=item
+        # Compose the validated JSON payload without re-encoding large market arrays.
+        return b'{'+b','.join(b'"'+i.encode()+b'":'+self.encode(item) for i,item in result.items())+b'}'
+    @staticmethod
+    def encode(item):
+        raw=item.pop('raw',None)
+        body=json.dumps(item).encode()
+        return body if raw is None else body[:-1]+b',"data":'+raw+b'}'
+tiles=TilePool()
+
 class Viewer(BaseHTTPRequestHandler):
     def log_message(self,*a):pass
     def local_action(self):
@@ -64,10 +144,15 @@ class Viewer(BaseHTTPRequestHandler):
         if self.path=='/update' and self.local_action():
             code,data,status=200,json.dumps(self.server.manager.status()).encode(),'ok'
             mime='application/json'
-        elif self.path.startswith(('/depth/','/live/','/quotes/','/radar/','/history/')) and self.headers.get('X-Scanner')=='1':
+        elif self.path.startswith('/tiles/') and self.headers.get('X-Scanner')=='1':
+            try:data=tiles.snapshot(self.path)
+            except ValueError:return self.send_error(400)
+            code,status,mime=200,'ok','application/json'
+        elif self.path.startswith(('/depth/','/live/','/quotes/','/channels/','/radar/','/history/')) and self.headers.get('X-Scanner')=='1':
             try:
                 if self.path.startswith('/radar/'):result=live.radar(self.path)
                 elif self.path.startswith('/history/'):result=live.read_history(self.path)
+                elif self.path.startswith('/channels/'):result=live.channels(self.path)
                 elif self.path.startswith('/quotes/'):result=live.quote_snapshot(self.path)
                 elif self.path.startswith('/live/'):result=live.handle(self.path)
                 else:result=depth.handle(self.path,lambda:req.build_opener(Fixed))
