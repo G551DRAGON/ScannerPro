@@ -54,9 +54,9 @@ TILE_URLS={
     'phemex':'https://api.phemex.com/md/v2/ticker/24hr/all',
     'hyperliquid':'https://api.hyperliquid.xyz/info',
     'dydx':'https://indexer.dydx.trade/v4/perpetualMarkets',
-    'jupiter':'https://perps-api.jup.ag/v1/prices',
+    'jupiter':'https://api.jup.ag/price/v3?ids=cbbtcf3aa214zXHbiAZQwf4122FBYbraNdFqgw4iMij,7vfCXTUXx5WJV5JADk17DUJ4ksgau7utNKj4b963voxs,So11111111111111111111111111111111111111112,JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN,4k3Dyjzvzp8eMZWUXbBCjEvwSkkk59S5iCNLY3QrkX6R,jtojtomepa8beP8AuQc6eXt5FriJwfFMwQx2v2f9mCL,HZ1JovNiVvGrGNiiYvEozEVgZ58xaU3RKwX8eACQBCt3',
     'gmx':'https://arbitrum-api.gmxinfra.io/prices/tickers',
-    'raydium':'https://api.raydium.io/v2/main/pairs',
+    'raydium':'https://api-v3.raydium.io/mint/price?mints=cbbtcf3aa214zXHbiAZQwf4122FBYbraNdFqgw4iMij,7vfCXTUXx5WJV5JADk17DUJ4ksgau7utNKj4b963voxs,So11111111111111111111111111111111111111112,JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN,4k3Dyjzvzp8eMZWUXbBCjEvwSkkk59S5iCNLY3QrkX6R,jtojtomepa8beP8AuQc6eXt5FriJwfFMwQx2v2f9mCL,HZ1JovNiVvGrGNiiYvEozEVgZ58xaU3RKwX8eACQBCt3',
 }
 
 # Browser requests never wait for an exchange. One shared REST request per venue.

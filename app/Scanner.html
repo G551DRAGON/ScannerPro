@@ -559,11 +559,11 @@ body,.watch-btn,.ex-btn{transition:none}.watch-slot.empty .watch-btn{background:
 <div class="flexUI" style="flex-wrap:wrap"><strong id="netmode"></strong><label class="chk"><input type="checkbox" id="streams" checked>WebSocket для плиток · до 17 площадок</label>
 <label>Трафик <select id="netLoad"><option value="auto">Авто</option><option value="low">Экономия для VPN</option><option value="full">Стандарт</option></select></label><span id="quality"></span></div>
 <p id="quotes" style="font:600 14px/1.8 system-ui;color:var(--accent);overflow-wrap:anywhere"></p>
-<button disabled class="uiBtn" id="adopt" style="margin-bottom:10px">Сравниваем каналы…</button><div class="noteUI">Пара по качеству связи · сначала доля успешных ответов REST, затем скорость. Цены для справки, включая другие типы рынков. «Нет тикера» означает, что в ответе нет цены выбранной монеты. Архив исключён из расчётов. Для FLOKI цена контрактов 1000FLOKI и kFLOKI пересчитана на одну монету.</div><details><summary style="cursor:pointer;font-size:14px">Диагностика сети и сравнение с VPN</summary>
-<p class="noteUI">«Авто» включает экономию при 12 и более площадках или медленных ответах. Экономия ограничивает число одновременных REST-запросов до четырёх и реже обновляет каталоги бирж с потоком. Для поиска по всему каталогу выбери «Стандарт». Для сравнения нажми «Новый замер», подожди 60 секунд и сохрани результат. Повтори после переключения VPN с теми же площадками и активом. Счётчики REST ведутся с начала замера, доступность плиток — за последние 60 секунд. Кнопки не меняют VPN.</p>
+<button disabled class="uiBtn" id="adopt" style="margin-bottom:10px">Сравниваем каналы…</button><div class="noteUI">Пара по качеству связи · сначала доля успешных ответов REST, затем скорость. Цены для справки, включая другие типы рынков. «Нет тикера» означает, что в ответе нет цены выбранной монеты. Архив исключён из расчётов. Jupiter и Raydium показывают справочные USD-цены токенов Solana, включая cbBTC. Они не участвуют в спредах и замерах доступности BTC. Для FLOKI цена контрактов 1000FLOKI и kFLOKI пересчитана на одну монету.</div><details><summary style="cursor:pointer;font-size:14px">Диагностика сети и сравнение с VPN</summary>
+<p class="noteUI">«Авто» включает экономию при 12 и более площадках или медленных ответах. Экономия ограничивает число одновременных REST-запросов до четырёх и реже обновляет каталоги бирж с потоком. Для поиска по всему каталогу выбери «Стандарт». Для сравнения нажми «Новый замер», подожди 60 секунд и сохрани результат. Повтори после переключения VPN с теми же площадками и активом. «С ценой» — доля секунд со свежей ценой за последние 60 секунд, включая справочные цены на их собственных плитках. Счётчики REST ведутся с начала замера. Прочерк в «Успехи» означает, что после сброса ещё нет завершённых запросов. Кнопки не меняют VPN.</p>
 <button class="uiBtn" id="resetMeasure">Новый замер</button> <button class="uiBtn" id="normalTest">Записать без VPN</button> <button class="uiBtn" id="vpnTest">Записать с VPN</button> <button class="uiBtn" id="copyNet">Скопировать диагностику</button>
 <p id="compare" class="noteUI" style="margin-top:10px"></p><textarea id="logbox" hidden readonly style="width:100%" rows="5"></textarea>
-<div style="overflow:auto"><table id="nettable" style="width:100%;text-align:left;white-space:nowrap;font-size:13px;border-spacing:9px"><thead><tr><th>Биржа</th><th>Канал</th><th>Цена</th><th>REST</th><th>Успехи</th><th>мс</th><th>WebSocket</th></tr></thead><tbody id="netrows"></tbody></table></div></details></div><nav id="jump" aria-label="Перейти к разделу"></nav><div id="toast" hidden role="status"></div>
+<div style="overflow:auto"><table id="nettable" style="width:100%;text-align:left;white-space:nowrap;font-size:13px;border-spacing:9px"><thead><tr><th>Биржа</th><th>Канал</th><th>Цена</th><th>REST</th><th>Успехи</th><th>мс</th><th>WebSocket</th><th>С ценой</th></tr></thead><tbody id="netrows"></tbody></table></div></details></div><nav id="jump" aria-label="Перейти к разделу"></nav><div id="toast" hidden role="status"></div>
 <div class="desk">
 <div class="deskAsset"><span>Поиск / Каталог</span><div><input id="assetInput" type="text" list="fastList" autocomplete="off" placeholder="BTC или ETH" aria-label="Поиск актива" title="Поиск по клавише /"><datalist id="fastList"></datalist><select id="assetSelect" aria-label="Каталог активов" title="Все активы"></select></div></div>
 <label>Биржа A<select id="selectA"></select></label><button class="uiBtn" id="swapQuick" title="Поменять биржи местами">⇄</button>
@@ -1040,7 +1040,7 @@ async function fetchPricesWeex(get=fetchT){
 async function fetchPricesPhemex(get=fetchT){
   const r = await get("https://api.phemex.com/md/v2/ticker/24hr/all");
   if(!r.ok) throw new Error("Phemex "+r.status);
-  const j=await r.json();const m={};for(const it of (j?.result||[])){const p=parseFloat(it.lastRp);if(p>0)m[it.symbol]=p;}
+  const j=await r.json();const m={};for(const it of (j?.result||[])){const p=Number(it.lastRp??it.closeRp);if(Number.isFinite(p)&&p>0&&it.symbol?.endsWith('USDT'))m[it.symbol]=p;}
   return m;
 }
 
@@ -1077,18 +1077,31 @@ async function fetchPricesDydx(get=fetchT){
   }
   return m;
 }
+const solMints={"BTC": "cbbtcf3aa214zXHbiAZQwf4122FBYbraNdFqgw4iMij", "ETH": "7vfCXTUXx5WJV5JADk17DUJ4ksgau7utNKj4b963voxs", "SOL": "So11111111111111111111111111111111111111112", "JUP": "JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN", "RAY": "4k3Dyjzvzp8eMZWUXbBCjEvwSkkk59S5iCNLY3QrkX6R", "JTO": "jtojtomepa8beP8AuQc6eXt5FriJwfFMwQx2v2f9mCL", "PYTH": "HZ1JovNiVvGrGNiiYvEozEVgZ58xaU3RKwX8eACQBCt3"}
+const referenceVenue=i=>i==='jupiter'||i==='raydium'
+function refLabel(asset){
+ const base=asset.slice(0,-4)
+ return ({BTC:'cbBTC',ETH:'ETH Portal',SOL:'wSOL'})[base]||base
+}
+function tilePrice(prices,id,asset){
+ return prices[id]?.[referenceVenue(id)?'ref:'+asset:asset]
+}
+function parseSolana(j,ray){
+ const result={}
+ if(ray&&j?.success===false)throw Error('Ошибка Raydium API')
+ for(const [base,address] of Object.entries(solMints)){
+  const value=Number(ray?j?.data?.[address]:j?.[address]?.usdPrice)
+  if(Number.isFinite(value)&&value>0)result['ref:'+base+'USDT']=value
+ }
+ return result
+}
 async function fetchPricesJupiter(get=fetchT){
-  const r = await get("https://perps-api.jup.ag/v1/prices");
-  if(!r.ok) throw new Error("Jupiter "+r.status);
-  const j = await r.json();
-  const m = {};
-  const arr = j?.data || j || [];
-  for(const it of (Array.isArray(arr)?arr:[])){
-    const p = parseFloat(it.price || it.markPrice);
-    const sym = (it.symbol || it.market || "").replace("-PERP","").toUpperCase();
-    if(Number.isFinite(p) && p > 0 && sym) m[sym + "USDT"] = p;
-  }
-  return m;
+ const r=await get('https://api.jup.ag/price/v3?ids=cbbtcf3aa214zXHbiAZQwf4122FBYbraNdFqgw4iMij,7vfCXTUXx5WJV5JADk17DUJ4ksgau7utNKj4b963voxs,So11111111111111111111111111111111111111112,JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN,4k3Dyjzvzp8eMZWUXbBCjEvwSkkk59S5iCNLY3QrkX6R,jtojtomepa8beP8AuQc6eXt5FriJwfFMwQx2v2f9mCL,HZ1JovNiVvGrGNiiYvEozEVgZ58xaU3RKwX8eACQBCt3')
+ return parseSolana(await r.json(),false)
+}
+async function fetchPricesRaydium(get=fetchT){
+ const r=await get('https://api-v3.raydium.io/mint/price?mints=cbbtcf3aa214zXHbiAZQwf4122FBYbraNdFqgw4iMij,7vfCXTUXx5WJV5JADk17DUJ4ksgau7utNKj4b963voxs,So11111111111111111111111111111111111111112,JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN,4k3Dyjzvzp8eMZWUXbBCjEvwSkkk59S5iCNLY3QrkX6R,jtojtomepa8beP8AuQc6eXt5FriJwfFMwQx2v2f9mCL,HZ1JovNiVvGrGNiiYvEozEVgZ58xaU3RKwX8eACQBCt3')
+ return parseSolana(await r.json(),true)
 }
 // Arbitrum token metadata, keyed by address. Unknown tokens must not inherit another scale.
 const gmxTokens={"0x7f9fbf9bdd3f4105c478b996b648fe6e828a1e98":["APE",18],"0x3f8f0dce4dce4d0d1d0871941e79cda82ca50d0b":["APT",8],"0x3eea56a1cccdbfb70a26ad381c71ee17e4c8a15f":["BOME",6],"0xaf770f03518686a365300ab35ad860e99967b2f0":["MEME",18],"0x6792c5b8962ffbdd020c6b6fd0be7b182e0e33a3":["FLOKI",9],"0x5503cf72f54b6d692d36bbcd391516a7de068687":["MEW",5],"0x82af49447d8a07e3bd95bd0d56f35241523fbab1":["ETH",18],"0x938aef36caafbcb37815251b602168087ec14648":["TAO",9],"0x1fd10e767187a92f0ab2abdeef4505e319ca06b2":["BONK",5],"0x75b9add873641b253718810e6c65db6d72311fd0":["WLD",18],"0x47904963fc8b2340414262125af798b9655e58cd":["BTC",8],"0xc4da4c24fd591125c3f47b340b6f4f76111883d8":["DOGE",8],"0x606c3e5075e5555e79aa15f1e9facb776f96c248":["EIGEN",18],"0xb46a094bc4b0adbd801e14b9db95e05e28962764":["LTC",8],"0x3e57d02f9d196873e55727382974b02edebe6bfd":["SHIB",18],"0x2bcc6d6cdbbdc0a4071e48bb3b969b06b3330c07":["SOL",9],"0x197aa2de1313c7ad50184234490e12409b2a1f95":["SUI",9],"0x55e85a147a1029b985384822c0b2262df8023452":["SEI",18],"0xfa7f8980b0f1e64a2062791cc3b0871572f1f7f0":["UNI",18],"0xf97f4df75117a78c1a5a0dbb814af92458539fb4":["LINK",18],"0x912ce59144191c1204e64559fe8253a0e49e6548":["ARB",18],"0xc14e065b0067de91534e032868f5ac6ecf2c6868":["XRP",6],"0xa9004a5421372e1d83fb1f85b0fc986c912f91f3":["BNB",18],"0x7d7f1765acbaf847b9a1f7137fe8ed4931fbfeba":["ATOM",6],"0x1ff7f3efbb9481cbd7db4f932cbcd4467144237c":["NEAR",24],"0xba5ddd1f9d7f570dc94a51479a000e3bce967196":["AAVE",18],"0x565609faf65b92f7be02468acf86f8979423e514":["AVAX",18],"0xac800fd6159c2a2cb8fc31ef74621eb430287a5a":["OP",18],"0x1e15d08f3ca46853b692ee28ae9c7a0b88a9c994":["ORDI",18],"0x38676f62d166f5ce7de8433f51c6b3d6d9d66c19":["TIA",6],"0xb06aa7e4af937c130ddade66f6ed7642716fe07a":["TRX",6],"0xb2f7cefaeeb08aa347705ac829a7b8be2fb560f3":["TON",9],"0xfc5a1a6eb076a2c7ad06ed22c90d7e710e35ad0a":["GMX",18],"0xa1b91fe9fd52141ff8cac388ce3f10bfdc1de79d":["WIF",6],"0x25d887ce7a35172c62febfd67a1856f20faebb00":["PEPE",18],"0x0c880f6761f1af8d9aa9c466984b80dab9a8c9e8":["PENDLE",18],"0x53186c8419beb83fe4da74f7875041a1287337ed":["ADA",6],"0xc5dbd52ae5a927cf585b884011d0c7631c9974c6":["XLM",7],"0xc33d9c096e74aa4f571e9417b69a19c4a1e72ef2":["BCH",8],"0xe958f107b467d5172573f761d26931d658c1b436":["DOT",10],"0xdaf0a71608938f762e37ec5f72f670cc44703454":["ICP",8],"0x82bb89fcc64c5d4016c5ed1ab016bb0d1c20d6c3":["RENDER",18],"0x3aebb98f57081dcbeb0b8ea823cf84900a31e5d8":["FIL",18],"0xfde73eddbe6c5712a12b72c470f8fe5c77a7ff17":["INJ",18],"0x0739ad7aea69ad36edeb91b0e55cac140427c632":["DYDX",18],"0xfe1aac2cd9c5cc77b58eecfe75981866ed0c8b7a":["ENA",18],"0xaca341e61ab6177b0b0df46a612e4311f8a7605f":["FARTCOIN",6],"0xbb69bd9dc152c2c0f083507641a46193d2b61ebb":["AI16Z",9],"0x9d678b4dd38a6e01df8090aeb7974ad71142b05f":["LDO",18],"0xb6672496214c90134a9223894e709f26a5eed362":["VIRTUAL",18],"0xecfb4718ad19b626a77491895a2f99ea0ceded08":["ONDO",18],"0x83d5944e7f5ef1d8432002d3cb062e1012f6f8e6":["FET",18],"0xca543cb8bcc76e4e0a034f56eb40a1029bdfd70e":["AIXBT",18],"0x580b373ac16803bb0133356f470f3c7eef54151b":["CAKE",18],"0xfed500df379427fbc48bdaf3b511b519c7eccd26":["JUP",6],"0xfdfa0a749da3bccee20ae0b4ad50e39b26f58f7c":["HYPE",8],"0x8904de84c3bb3b7d2383f934af40fcb3ef82f28b":["MKR",18],"0xe5f01aeacc8288e9838a60016ab00d7b6675900b":["CRV",18],"0x72cd3a21aa7a898028d9501868fbe6ded0020434":["ALGO",6],"0xeb2a83b973f4dbb9511d92dd40d2ba4c683f0971":["HBAR",8],"0x91c6a8f6afac036f4abf1ba55f4e76892e865e4a":["KAS",8],"0xecc5eb985ddbb8335b175b0a2a1144e4c978f1f6":["AERO",18],"0x4249f6e0808beff7368aaad3f7a3fd511f61ee60":["BRETT",18],"0xf67b2a901d674b443fa9f6db2a689b37c07fd4fe":["MORPHO",18],"0x6eabbaa3278556dc5b19c034dc26c0eab60d65b5":["ZEC",8],"0x4b9a2b862e1a30e6e844c991d31dc6387c9d65d5":["AR",12],"0xf01d2aa2f3f903a93d57c4bf672c8096de485fa7":["JTO",9],"0x5db4692926c8ceebf6da0995358bbc438f3fd80c":["CHZ",18]}
@@ -1104,22 +1117,6 @@ async function fetchPricesGmx(get=fetchT){
  }
  return m
 }
-async function fetchPricesRaydium(get=fetchT){
-  const r = await get("https://api.raydium.io/v2/main/pairs");
-  if(!r.ok) throw new Error("Raydium "+r.status);
-  const j = await r.json();
-  const m = {};
-  for(const it of (j?.data || [])){
-    const p = parseFloat(it.price);
-    const name = (it.name || "").toUpperCase();
-    if(Number.isFinite(p) && p > 0 && name.includes("USDC")){
-      const base = name.split("/")[0].replace("USDC","").trim();
-      if(base) m[base + "USDT"] = p;
-    }
-  }
-  return m;
-}
-
 const PRICE_FETCHERS = {
   bybit:fetchPricesBybit, okx:fetchPricesOkx, binance:fetchPricesBinance,
   bitget:fetchPricesBitget, gate:fetchPricesGate, mexc:fetchPricesMexc,
@@ -1444,8 +1441,8 @@ function renderWatchlist(){
       </div>`;
     }
     const assetOpts = ASSETS.map(sym=>`<option value="${sym}" ${slot.asset===sym?'selected':''}>${sym.replace("USDT","")}</option>`).join("");
-    const exOptsA = EX_IDS.map(id=>`<option value="${id}" ${slot.a===id?'selected':''}>${EX_NAMES[id]}</option>`).join("");
-    const exOptsB = EX_IDS.map(id=>`<option value="${id}" ${slot.b===id?'selected':''}>${EX_NAMES[id]}</option>`).join("");
+    const exOptsA = EX_IDS.filter(i=>!referenceVenue(i)).map(id=>`<option value="${id}" ${slot.a===id?'selected':''}>${EX_NAMES[id]}</option>`).join("");
+    const exOptsB = EX_IDS.filter(i=>!referenceVenue(i)).map(id=>`<option value="${id}" ${slot.b===id?'selected':''}>${EX_NAMES[id]}</option>`).join("");
     const isActive = slot.asset===state.asset && slot.a===state.a && slot.b===state.b;
     return `<div class="watch-slot ${isActive?'active':''}" data-slot="${idx}">
       <div class="watch-slot-head">
@@ -1526,7 +1523,7 @@ function populateAssetSelect(){
   el.assetSelect.value = state.asset;
 }
 function populateExchangeSelects(){
-  const opts = EX_IDS.map(id=>`<option value="${id}">${EX_NAMES[id]}</option>`).join("");
+  const opts = EX_IDS.filter(i=>!referenceVenue(i)).map(id=>`<option value="${id}">${EX_NAMES[id]}</option>`).join("");
   el.selectA.innerHTML = opts; el.selectB.innerHTML = opts;
   el.selectA.value = state.a; el.selectB.value = state.b;
 }
@@ -1616,7 +1613,7 @@ function renderTiles(prices){
  const asset=state.asset,now=Date.now(),ids=grouped(),rows=[],values=[],sorting=$('vSort').value
  const pinsOnly=$('pinsOnly').checked
  for(const id of ids){
- const v=prices[id]?.[asset],x=links[id],ws=activeQuote(id,asset,now),via=!!ws
+ const v=tilePrice(prices,id,asset),x=links[id],ws=activeQuote(id,asset,now),via=!!ws
  const ts=via?ws.time:x.since,feed=via?(ws.relay?'WS²':'WS'):'REST'
  let series=historyPrices.get(id)
  if(series?.asset!==asset){series={asset,points:[],time:0};historyPrices.set(id,series)}
@@ -1635,14 +1632,18 @@ function renderTiles(prices){
  for(const {id,v,ts,feed,series} of rows){
  const n=tileNodes.get(id)||newTile(id),pin=favorites.has(id),role=id===state.a?'a':id===state.b?'b':'',good=v>0
  const link=links[id],conn=subscribed[id]
- const absent=link.data&&now-link.since<12000&&!link.data[asset]
- const route=good?feed+(id==='hyperliquid'?' mid':['dydx','gmx'].includes(id)?' оракул':['deribit','crypto'].includes(id)?' USD':'')+' · '+quoteAge(ts,now):absent?'Нет тикера':series.time?'Архив · '+quoteAge(series.time,now):link.localError?'Нет сервера':/^HTTP-(403|404|429|451)/.test(link.note)?link.note:link.running?'Запрос · '+quoteAge(link.started,now):link.fail?'Повтор '+Math.max(0,Math.ceil((link.next-now)/1000))+' с':!link.stamp&&local?(link.scheduled?'Запрос':'В очереди'):link.note==='Нет совпадений с каталогом'?'Нет тикера':'Нет цены'
+ const ref=referenceVenue(id),absent=link.data&&now-link.since<12000&&!v
+ const route=good?feed+(id==='hyperliquid'?' mid':['dydx','gmx'].includes(id)?' оракул':['deribit','crypto'].includes(id)?' USD':'')+' · '+quoteAge(ts,now):absent?'Нет тикера':series.time?'Архив · '+quoteAge(series.time,now):link.localError?'Нет сервера':/^HTTP-(403|404|429|451|5[0-9]{2})/.test(link.note)?link.note:link.running?'Запрос · '+quoteAge(link.started,now):link.fail?'Повтор '+Math.max(0,Math.ceil((link.next-now)/1000))+' с':!link.stamp&&local?(link.scheduled?'Запрос':'В очереди'):link.note==='Нет совпадений с каталогом'?'Нет тикера':'Нет цены'
  const key=[asset,v,role,pin,feed,ts,route,relayNotes[id],conn?.note,good&&pool.includes(id)?avg:'',links[id].note].join(':')
  if(n.key===key)continue
  n.key=key;n.node.dataset.role=role;n.node.classList.toggle('empty',!good)
  setText(n.pin,pin?'★':'☆');n.pin.setAttribute('aria-pressed',pin)
  for(let r of ['a','b'])n[r].setAttribute('aria-pressed',role===r)
- setText(n.route,route)
+ setText(n.route,ref&&!solMints[asset.slice(0,-4)]?'Нет в списке':route)
+ if(ref){
+  n.a.disabled=n.b.disabled=n.node.querySelector('[data-do=graph]').disabled=true
+  n.node.querySelector('strong').textContent=EX_NAMES[id]+(solMints[asset.slice(0,-4)]?' · '+refLabel(asset)+'/USD':'')
+ }
  n.route.title=!good?link.note+' · '+channelInfo(id):(feed==='WS²'?'WebSocket через локальный сервер':feed==='WS'?'Время биржи':'Возраст от начала запроса REST')+' · '+channelInfo(id)+' · '+link.note
  n.node.dataset.source=good?(feed==='WS²'?'WS':feed):'offline'
  setText(n.price,fmtPrice(good?v:series.points.at(-1)));n.price.disabled=!good
@@ -1677,12 +1678,13 @@ el.tiles.onclick=async e=>{
  renderTiles(cache.prices.data);return
  }
  if(op==='copy'){
- const val=cache.prices.data[id]?.[state.asset]
+ const val=tilePrice(snapshot(),id,state.asset)
  if(!val)return
  try{await navigator.clipboard.writeText(String(val));toast('Цена скопирована · '+val)}catch{toast('Цена · '+val)}
  return
  }
  if(op==='more'){n.details.hidden=!n.details.hidden;return}
+ if(referenceVenue(id))return toast('Справочная цена Solana в USD · вне расчёта спредов')
  if(op==='graph'){if(id!==state.a&&id!==state.b)place(id,'b');reveal('chart');return}
  place(id,op||targetSide)
 }
@@ -2002,7 +2004,7 @@ async function poll(id){
  const x=links[id];if(x.running)return
  x.running=true;x.started=Date.now();const start=performance.now()
  try{
- let m=normalizedPrices(await PRICE_FETCHERS[id]()),n=ASSETS.filter(a=>m[a]>0).length
+ let m=normalizedPrices(await PRICE_FETCHERS[id]()),n=ASSETS.filter(a=>m[a]>0||m["ref:"+a]>0).length
  if(!n)throw Error('Нет совпадений с каталогом')
  if(performance.now()-start>=18000)throw Error('Ответ устарел')
  x.since=x.started;x.data=m;x.note=n+' активов';x.fail=0;x.ok++
@@ -2046,7 +2048,7 @@ function economic(){
  return grouped().length>=12||Date.now()<slowUntil
 }
 function tileJobs(now){
- const list=grouped()
+ const list=grouped().filter(i=>!referenceVenue(i)||solMints[state.asset.slice(0,-4)]||links[i].running)
  if(!economic())return list
  const pending=list.filter(i=>links[i].running)
  const queue=list.filter(i=>!links[i].running&&links[i].next<=now)
@@ -2077,13 +2079,18 @@ setInterval(()=>{
  coverageKey=key
  if(document.hidden||!ids.length)return
  const p=snapshot()
- coverage.push({t:now,ready:ids.filter(i=>p[i]?.[state.asset]>0).length})
+ coverage.push({t:now,ready:ids.filter(i=>p[i]?.[state.asset]>0).length,
+  available:new Set(ids.filter(i=>tilePrice(p,i,state.asset)>0))})
  while(coverage.length>60)coverage.shift()
  $('quality').textContent=quality()
 },1000)
+function availability(id){
+ if(!coverage.length||coverageKey!==grouped().join(',')+':'+state.asset)return '—'
+ return Math.round(100*coverage.filter(x=>x.available.has(id)).length/coverage.length)+'%'
+}
 function quality(){
  const n=coverage.length,count=grouped().length
- return (economic()?'Экономия':'Стандарт')+' · '+state.asset+' · '+(n&&count?'в среднем '+(coverage.reduce((a,b)=>a+b.ready,0)/n).toFixed(1)+' из '+count+' плиток с ценой за '+n+' с':'сбор данных')
+ return (economic()?'Экономия':'Стандарт')+' · '+state.asset+' · '+(n&&count?'в среднем '+(coverage.reduce((a,b)=>a+b.ready,0)/n).toFixed(1)+' из '+count+' площадок по активу за '+n+' с':'сбор данных')
 }
 async function batchPoll(){
  const ids=tileJobs(Date.now())
@@ -2105,7 +2112,7 @@ async function batchPoll(){
    try{
     if(!r.data)throw Error(r.note)
     const m=normalizedPrices(await PRICE_FETCHERS[id](async()=>({ok:true,json:async()=>r.data})))
-    const n=ASSETS.filter(a=>m[a]>0).length
+    const n=ASSETS.filter(a=>m[a]>0||m["ref:"+a]>0).length
     if(!n)throw Error('Нет совпадений с каталогом')
     if(Date.now()-r.stamp>=12000)throw Error('Медленный ответ')
     x.data=m;x.since=r.stamp;x.note=n+' активов';x.ok++;x.fail=0
@@ -2316,17 +2323,17 @@ function display(){
  const rect=el.chartWrap.getBoundingClientRect()
  if(rect.width>0&&rect.top<innerHeight+180&&rect.bottom>=-180)renderChart()
  }
- const count=active.filter(i=>prices[i]?.[asset]>0||links[i].data&&now-links[i].since<12000).length,streamCount=ready.filter(i=>activeQuote(i,asset,now)).length
+ const refs=active.filter(i=>referenceVenue(i)&&tilePrice(prices,i,asset)>0).length,count=ready.length+refs,streamCount=ready.filter(i=>activeQuote(i,asset,now)).length
  const leaders=best.filter(id=>links[id].ok>=2).slice(0,2)
  $('adopt').disabled=leaders.length!==2
  $('adopt').textContent=leaders.length===2?'Выбрать A/B · '+leaders.map(id=>EX_NAMES[id]).join(' + '):'Сравниваем каналы…'
  $('adopt').onclick=()=>{if(leaders.length===2){[state.a,state.b]=leaders;el.selectA.value=state.a;el.selectB.value=state.b;fixed=false;$('automatic').checked=true;renderWatchlist();updateWatchlistMetrics();tick()}}
- el.statusText.textContent=active.length?('Биржи '+count+'/'+active.length+' · '+asset+' на '+ready.length+' из '+active.length+(ready.length?' · WS '+streamCount+' / REST '+(ready.length-streamCount):' · проверяем подключение')):'Биржи выключены. Выбери площадки в фильтрах.'
+ el.statusText.textContent=active.length?('Биржи '+count+'/'+active.length+(refs?' · справочно '+refs:'')+' · '+asset+' на '+ready.length+' из '+active.length+(ready.length?' · WS '+streamCount+' / REST '+(ready.length-streamCount):' · проверяем подключение')):'Биржи выключены. Выбери площадки в фильтрах.'
  el.dot.style.background=ready.length>=2?'var(--long)':count?'var(--neutral)':'var(--short)'
  if($('network').hidden)return
  $('quotes').textContent=ready.map(id=>EX_NAMES[id]+'  '+fmtPrice(prices[id][asset])).join('　 ·　 ')||'Нет свежих цен выбранного актива'
  if(!$('network').querySelector('details').open)return
- $('netrows').innerHTML=active.map(id=>{let x=links[id],ws=subscribed[id],w=activeQuote(id,asset,now);return '<tr><td>'+EX_NAMES[id]+'</td><td>'+(w?(w.relay?'WS²':'WS'):prices[id]?.[asset]?'REST':'—')+'</td><td>'+fmtPrice(prices[id]?.[asset])+'</td><td>'+(x.localError?'Нет сервера':(x.running?'Запрос · '+quoteAge(x.started,now)+' / ':'')+x.note.replace(/[<>]/g,'')+(x.data&&!x.data[asset]?' · нет тикера':''))+'</td><td>'+x.ok+'/'+x.n+'</td><td>'+(median(x.samples)||'—')+'</td><td>' +channelInfo(id).replace(/[<>]/g,'')+'</td></tr>'}).join('')
+ $('netrows').innerHTML=active.map(id=>{let x=links[id],ws=subscribed[id],w=activeQuote(id,asset,now);return '<tr><td>'+EX_NAMES[id]+'</td><td>'+(w?(w.relay?'WS²':'WS'):tilePrice(prices,id,asset)?(referenceVenue(id)?refLabel(asset)+'/USD':'REST'):'—')+'</td><td>'+fmtPrice(tilePrice(prices,id,asset))+'</td><td>'+(x.localError?'Нет сервера':(x.running?'Запрос · '+quoteAge(x.started,now)+' / ':'')+x.note.replace(/[<>]/g,'')+(x.data&&!x.data[asset]&&!x.data['ref:'+asset]?' · нет тикера':''))+'</td><td>'+(x.n?x.ok+'/'+x.n:'—')+'</td><td>'+(median(x.samples)||'—')+'</td><td>' +channelInfo(id).replace(/[<>]/g,'')+'</td><td>'+availability(id)+'</td></tr>'}).join('')
 }
 function tick(){
  try{
@@ -2337,15 +2344,15 @@ function tick(){
 }
 function bench(key){
  const ids=grouped(),a=ids.map(id=>links[id])
- if(!ids.length||!coverage.length){$('compare').textContent='Подожди начала замера.';return}
+ if(!ids.length||!coverage.length||coverageKey!==ids.join(',')+':'+state.asset){$('compare').textContent='Подожди начала замера.';return}
  const good=a.filter(x=>x.ok),m=median(good.map(x=>median(x.samples)))
- benchmark[key]={coverage:quality(),at:new Date().toLocaleTimeString('ru'),ids:ids.join(','),good:good.length,ms:m,attempts:a.reduce((v,x)=>v+x.n,0),success:a.reduce((v,x)=>v+x.ok,0)}
+ benchmark[key]={seconds:coverage.length,asset:state.asset,coverage:quality(),at:new Date().toLocaleTimeString('ru'),ids:ids.join(','),good:good.length,ms:m,attempts:a.reduce((v,x)=>v+x.n,0),success:a.reduce((v,x)=>v+x.ok,0)}
  try{localStorage.setItem('networkTests4',JSON.stringify(benchmark))}catch{}
  compare()
 }
 function compare(){
  const a=benchmark.normal,b=benchmark.vpn
- $('compare').textContent=[a,b].map((x,i)=>(i?'VPN':'Без VPN')+' — '+(x?x.at+' · '+x.good+' с REST · '+x.success+'/'+x.attempts+' запросов · '+(x.ms?x.ms+' мс':'нет цен')+(x.coverage?' · '+x.coverage:''):'нет замера')).join('  |  ')+(a&&b&&a.ids!==b.ids?' · разные наборы бирж, повтори тест':'')
+ $('compare').textContent=[a,b].map((x,i)=>(i?'VPN':'Без VPN')+' — '+(x?x.at+' · '+(x.attempts?x.good+' с REST · '+x.success+'/'+x.attempts+' запросов · '+(x.ms?x.ms+' мс':'нет цен'):'нет завершённых REST-запросов')+(x.coverage?' · '+x.coverage:''):'нет замера')).join('  |  ')+(a&&b&&(a.ids!==b.ids||a.asset!==b.asset||a.seconds!==60||b.seconds!==60)?' · для сравнения нужны два замера по 60 с на одном активе и тех же биржах':'')
 }
 try{Object.assign(benchmark,JSON.parse(localStorage.getItem('networkTests4')))}catch{}
 compare()

@@ -81,6 +81,26 @@ async def stream(id,s,emit):
     finally:
         await ex.close()
 
+def decode_frame(data):
+    """Text JSON and bounded binary frames: gzip, zlib, or raw DEFLATE."""
+    import zlib
+    limit=262144
+    if len(data)>limit:raise ValueError('Кадр больше лимита')
+    if data.lstrip().startswith((b'{',b'[',b'Ping',b'ping',b'pong')):return data.decode()
+    for mode in (47,-15):
+        try:
+            d=zlib.decompressobj(mode)
+            raw=d.decompress(data,limit+1)
+            if len(raw)>limit:raise ValueError('Кадр больше лимита')
+            if d.eof and not d.unused_data:return raw.decode()
+        except (UnicodeDecodeError,zlib.error):continue
+    raise ValueError('Неизвестный формат WS')
+
+def retry_seconds(msg,fails,quotes_only):
+    if msg.startswith('HTTP 5'):return min(60,5*2**min(4,fails-1))
+    if msg.startswith(('HTTP','Нет ')):return 60
+    return min(15 if quotes_only else 60,2**min(fails,6))
+
 def reason(e):
     if isinstance(e,ValueError):return str(e)[:60]
     if isinstance(e,asyncio.TimeoutError):return 'Тайм-аут'
@@ -137,7 +157,7 @@ class Hub:
             except Exception as e:
                 fails+=1
                 msg=reason(e)
-                wait=60 if msg.startswith(('HTTP','Нет ')) else min(15 if isinstance(self,QuoteHub) else 60,2**min(fails,6))
+                wait=retry_seconds(msg,fails,isinstance(self,QuoteHub))
                 logging.info('%s %s %s',id,s,str(e)[:160])
                 put(msg+' · повтор через '+str(wait)+' с')
                 await asyncio.sleep(wait+random.random())
@@ -212,7 +232,7 @@ def fast_subscription(id,s):
     if id=='weex':return dict(method='SUBSCRIBE',params=[s+'@trade'],id=1)
     if id=='phemex':return dict(id=1,method='trade_p.subscribe',params=[s])
     if id=='deribit':return dict(jsonrpc='2.0',id=1,method='public/subscribe',params={'channels':['ticker.'+base+'-PERPETUAL.100ms']})
-    if id=='kucoin':return dict(id='1',action='subscribe',channel='trade',tradeType='FUTURES',symbol=kucoin_code(base))
+    if id=='kucoin':return dict(id='1',action='SUBSCRIBE',channel='trade',tradeType='FUTURES',symbol=kucoin_code(base))
     if id=='hyperliquid':return dict(method='subscribe',subscription={'type':'bbo','coin':hyper_code(base)})
 
 def fast_value(id,s,j):
@@ -277,7 +297,7 @@ def ticker_value(id,s,j):
     return fast_value(id,s,j)
 
 async def ticker_stream(id,s,emit):
-    import aiohttp,json,zlib
+    import aiohttp,json
     url=TICKERS[id]+(s.lower()+'@aggTrade' if id=='binance' else '')
     async with aiohttp.ClientSession(trust_env=True,timeout=aiohttp.ClientTimeout(total=None,connect=10,sock_connect=10)) as session:
         async with session.ws_connect(url,heartbeat=15,max_msg_size=262144) as ws:
@@ -301,7 +321,7 @@ async def ticker_stream(id,s,emit):
                 except asyncio.TimeoutError:continue
                 if time.monotonic()-last>25:raise asyncio.TimeoutError()
                 if msg.type==aiohttp.WSMsgType.BINARY:
-                    raw=zlib.decompressobj(31).decompress(msg.data,262144).decode()
+                    raw=decode_frame(msg.data)
                 elif msg.type==aiohttp.WSMsgType.TEXT:raw=msg.data
                 else:raise ConnectionError()
                 if raw=='Ping':

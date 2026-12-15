@@ -208,3 +208,20 @@ class FastChannels(unittest.TestCase):
         self.assertIsNone(live.fast_value('hyperliquid','FLOKIUSDT',msg))
     def test_acks(self):
         for i in live.TICKERS:self.assertIsNone(live.ticker_value(i,'BTCUSDT',dict(result=True,id=1)))
+
+class QuoteFrames(unittest.TestCase):
+    def test_formats(self):
+        import gzip,zlib
+        payload=b'{"T":"trade.FUTURES","d":{"p":"10","s":"XBTUSDTM","M":"1700000000000000000"}}'
+        for frame in [payload,gzip.compress(payload),zlib.compress(payload),zlib.compress(payload,wbits=-15)]:
+            import json
+            msg=json.loads(live.decode_frame(frame))
+            self.assertEqual(live.fast_value('kucoin','BTCUSDT',msg),('10',1700000000000))
+        self.assertEqual(live.subscription('kucoin','BTCUSDT')['action'],'SUBSCRIBE')
+    def test_reject_frames(self):
+        import gzip
+        for frame in (b'?',gzip.compress(b'X'*300000),gzip.compress(b'{}')[:-3]):
+            with self.assertRaises(ValueError):live.decode_frame(frame)
+    def test_delays(self):
+        self.assertEqual([live.retry_seconds('HTTP 503',n,True) for n in range(1,6)],[5,10,20,40,60])
+        self.assertEqual(live.retry_seconds('HTTP 429',1,True),60)
