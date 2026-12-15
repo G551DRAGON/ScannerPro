@@ -634,7 +634,7 @@ body,.watch-btn,.ex-btn{transition:none}.watch-slot.empty .watch-btn{background:
     <button class="collapse-btn" type="button">▼</button>
   </div>
   <div class="card-body">
-    <p class="noteUI">Отбор по последним ценам сопоставляемых фьючерсов USDT. Справочные цены DEX и других рынков доступны отдельно в плитках. Глубина стакана, проскальзывание и доступность входа не проверены.</p><div class="arb-count" id="arbCount" style="margin-bottom:10px"></div>
+    <p class="noteUI"><label class="chk"><input id="arbRaw" type="checkbox"> Показать предварительные оценки по последним ценам</label> <button id="arbRadar" class="uiBtn">Настроить ликвидность</button></p><p class="noteUI" id="arbHint" hidden>Отбор по последним ценам сопоставляемых фьючерсов USDT. Справочные цены DEX и других рынков доступны отдельно в плитках. Глубина стакана, проскальзывание и доступность входа не проверены.</p><div class="arb-count" id="arbCount" style="margin-bottom:10px"></div>
     <div class="arb-list" id="arbList"><div class="arb-empty">Сканируем спреды…</div></div>
   </div>
 </div>
@@ -697,14 +697,17 @@ body,.watch-btn,.ex-btn{transition:none}.watch-slot.empty .watch-btn{background:
    <label>До 3 тикеров<input id="rdAssets" maxlength="80" placeholder="Текущая монета" autocomplete="off"></label>
    <label>Бюджет на B<input id="rdBudget" type="number" step="any" min="0" value="1000"></label>
    <label>Цель выхода, %<input id="rdGoal" type="number" min="-20" max="20" step="0.05" value="0"></label>
+   <label>От лучшей цены<select id="liqBand"><option value="5">0,05%</option><option value="10" selected>0,10%</option><option value="20">0,20%</option><option value="50">0,50%</option><option value="100">1,00%</option></select></label>
+   <label>Глубина к позиции<select id="liqBuffer"><option value="0">×1</option><option value="1" selected>×1,5</option><option value="2">×2</option></select></label>
    <label>Результат<select id="rdView"><option value="all">Все варианты</option><option value="plus">Только в плюс</option><option value="star">Избранное</option></select></label>
    <label>Сортировка<select id="rdSort"><option value="pct">По результату, %</option><option value="entry">По входу</option><option value="slip">Меньше потерь</option><option value="s">По тикеру</option></select></label>
    <button id="rdToggle" class="uiBtn hot">Пауза</button>
    <button id="rdCSV" class="uiBtn">CSV ↓</button>
   </div>
+  <div class="rdBand"><label class="chk"><input type="checkbox" id="liqOnly" checked> Только с достаточной глубиной</label><span>Проверяем вход и выход · минимум 95% бюджета после округления</span></div>
   <div class="rdBand"><b id="rdState" role="status">Подключение…</b><span id="rdTime"></span></div>
   <div id="rdScroll">
-   <table id="rdTable"><thead><tr><th>Актив</th><th>Шорт A / Лонг B</th><th>Вход</th><th>Выход сейчас</th><th>Комиссии</th><th>Проскальз.</th><th>Лимит в плюс</th><th>При цели</th><th></th></tr></thead><tbody id="rdBody"></tbody></table>
+   <table id="rdTable"><thead><tr><th>Актив</th><th>Шорт A / Лонг B</th><th>Вход</th><th>Выход сейчас</th><th>Комиссии</th><th>Проскальз.</th><th>По глубине / в плюс</th><th>При цели</th><th></th></tr></thead><tbody id="rdBody"></tbody></table>
    <div id="rdEmpty">Ожидаю синхронные стаканы.</div>
   </div>
   <div class="rdBand" id="rdFoot"><button id="rdMore" class="uiBtn" hidden>Показать ещё</button><span>Суммы в валюте строки · ★ закрепляет направление · нажми строку для графика</span></div>
@@ -715,6 +718,7 @@ body,.watch-btn,.ex-btn{transition:none}.watch-slot.empty .watch-btn{background:
   <details class="rdDetails"><summary>Качество данных и причины исключения</summary><div id="rdDiag"></div></details>
   <details class="rdDetails"><summary>Как читать результат и лимиты</summary>
    <p>Введи BTC ETH SOL через пробел или оставь поле пустым для текущего актива. Лимит — 18 сочетаний «монета × биржа» за один поиск. Выбор площадок для поиска независим от фильтров последних цен. В расчёт входят только синхронные контракты с одинаковой валютой котировки. Звёздочка у возраста означает локальное время получения.</p>
+   <p>По глубине — максимальная покупка B в пределах выбранного отклонения от лучшей цены на каждой из четырёх сторон. При ×1,5 для позиции на 100 монет требуется 150 монет в каждом стакане на каждой стороне. Учтены шаг и лимиты ордера. Нижняя цифра «в плюс» — отдельный сценарный предел по всей глубине. Текущие заявки могут исчезнуть до исполнения или выхода.</p>
    <p>Бюджет задаёт номинал покупки B в валюте строки. Количество округляется вниз до общего шага. Вход и выход сейчас показаны по VWAP. Цель выхода задаётся для лучших цен покупки A и продажи B. Модель сохраняет стакан B, а цены продажи в стакане A масштабирует до цели. Объёмы остаются прежними.</p>
    <p>«При цели» — сценарный результат с четырьмя комиссиями и проскальзыванием, уже учтённым в VWAP. Процент считается от номинала покупки B. «Лимит в плюс» — наибольшая покупка B, для которой результат строго положительный в этом сценарии, в пределах полученной глубины. Это не оптимальный объём. Без фандинга, задержек и изменения ликвидности. Достижение цели и исполнение не гарантированы.</p>
   </details>
@@ -779,7 +783,7 @@ body,.watch-btn,.ex-btn{transition:none}.watch-slot.empty .watch-btn{background:
 <!-- SIGNAL -->
 <div class="card" data-card="signal">
   <div class="card-head" data-collapse="signal">
-    <h3 class="card-title"><span class="sectionNo"></span> Направление спреда</h3>
+    <h3 class="card-title"><span class="sectionNo"></span> Направление спреда · без проверки глубины</h3>
     <button class="collapse-btn" type="button">▼</button>
   </div>
   <div class="card-body">
@@ -1704,7 +1708,11 @@ document.addEventListener('keydown',e=>{
  if(e.target.matches('input,textarea,select')||e.ctrlKey||e.altKey||e.metaKey)return
  if(e.key==='/'){e.preventDefault();el.assetInput.focus()}
 })
+$('arbRadar').onclick=()=>{reveal('radar');rdPoll()}
+$('arbRaw').onchange=()=>{lastArb='';renderArb()}
 function renderArb(){
+  $('arbHint').hidden=!$('arbRaw').checked
+  if(!$('arbRaw').checked)return verifiedPairs()
   const posPerLeg = (settings.deposit/2)*settings.leverage;
   const totalNotional = settings.deposit*settings.leverage;
   const feePerRoundTrip = 4*posPerLeg*(settings.fee/100);
@@ -1738,11 +1746,11 @@ function renderArb(){
   el.arbList.innerHTML = top.map((p,i)=>{
     const netCls = p.net>=0?'pos':'neg', warnCls = p.net<0?' warn':'';
     return `<div tabindex="0" role="button" class="arb-item${warnCls}" data-plot="${p.asset}" data-a="${p.s.expExchange}" data-b="${p.s.cheapExchange}" title="Проверить по стаканам">
-      <span class="arb-badge">#${i+1} · VWAP</span>
+      <span class="arb-badge">#${i+1} · Оценка</span>
       <div class="arb-leg"><span class="lbl">Лонг</span><span class="val long">${p.cheapName} · ${p.label}</span></div>
       <span class="arb-arrow">→</span>
       <div class="arb-leg"><span class="lbl">Шорт</span><span class="val short">${p.expName} · ${p.label}</span></div>
-      <div class="arb-profit"><div class="main">${fmtPct(p.spreadPct)}</div><div class="small">${fmtAbs(p.absSpread)}</div><div class="net ${netCls}">после комиссий ≈ ${fmtMoney(p.net)}</div></div>
+      <div class="arb-profit"><div class="main">${fmtPct(p.spreadPct)}</div><div class="small">${fmtAbs(p.absSpread)}</div><div class="net ${netCls}">без глубины ≈ ${fmtMoney(p.net)}</div></div>
     </div>`;
   }).join("");
 }
@@ -1908,7 +1916,15 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'){$('spStation').clas
 new ResizeObserver(renderChart).observe(chartCanvas)
 el.arbList.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();e.target.click()}}
 el.arbList.onclick=e=>{
+ const row=e.target.closest('[data-verified]')
+ if(row){
+  const o=rdData?.rows.find(x=>rdId(x)===row.dataset.verified)
+  if(o&&rdFresh(o)&&passes(o))rdOpen(o)
+  else renderArb()
+  return
+ }
  const b=e.target.closest('[data-plot]');if(!b)return
+ $('obMode').value='usdt';$('obSize').value=String(settings.deposit*settings.leverage/2)
  fixed=true;$('automatic').checked=false;state.a=b.dataset.a;state.b=b.dataset.b;el.selectA.value=state.a;el.selectB.value=state.b;setAsset(b.dataset.plot)
  reveal('depth')
 }
@@ -2530,6 +2546,7 @@ function obPaint(d){
  if(!c){$('obResult').replaceChildren();return}
  function card(name,v,sub,col){return '<div><small>'+name+'</small><b style="color:'+col+'">'+v+'</b><small>'+sub+'</small></div>'}
  $('obResult').innerHTML='<div class="obGrid">'+card('Вход · VWAP',obPct(c.entry),'Лучшие цены '+obPct(c.bestIn),'var(--accent)')+card('Выход · VWAP',obPct(c.close),'Лучшие цены '+obPct(c.bestOut),'var(--neutral)')+card('После входа',obPct(c.netIn),'С учётом двух комиссий','var(--text)')+card('Сразу закрыть',val(+c.instant,4)+' '+unit,'Все комиссии '+obFmt((+c.fee).toFixed(5))+' '+unit,'var(--text)')+'</div><div class="obCaption">На каждой стороне <b>'+obFmt(c.qty)+' '+d.symbol.slice(0,-4)+'</b> · общий шаг '+obFmt(c.step)+' · покупка B на <b>'+obFmt((+c.notional).toFixed(6))+' '+unit+'</b></div>'
+ $('obResult').innerHTML+='<div class="obCaption" style="color:'+(passes(c)?'var(--long)':'var(--short)')+'">'+(passes(c)?'Объём проходит':'Вне лимита')+' · по глубине до '+rdMoney(capFor(c).cost)+' '+unit+' · '+limitText(c)+' · '+$('liqBand').selectedOptions[0].text+' / '+$('liqBuffer').selectedOptions[0].text+'</div>'
 }
 function obPlot(){
  const w=obCanvas.clientWidth,h=obCanvas.clientHeight;if(!w||!h)return
@@ -2720,15 +2737,35 @@ try{savedRadar=JSON.parse(localStorage.getItem(rdStore)||'{}')||{}}catch{}
 const rdChosen=new Set((savedRadar.ids||grouped()).filter(i=>obWS.has(i)))
 const rdPins=new Set(savedRadar.pins||[])
 let rdPaused=!!savedRadar.paused,rdData=null,rdRequest=null,rdKey='',rdNext=0,rdLimit=10,rdSelected='',rdVisible=[],rdBusy=0
-for(const id of ['rdAssets','rdBudget','rdGoal','rdView','rdSort'])if(savedRadar[id]!=null)$(id).value=savedRadar[id]
+for(const id of ['rdAssets','rdBudget','rdGoal','rdView','rdSort','liqBand','liqBuffer'])if(savedRadar[id]!=null)$(id).value=savedRadar[id]
 const rdRate=i=>i===state.a?$('obA').value:i===state.b?$('obB').value:obFees.get(i)??'0.06'
 const rdId=o=>[o.s,o.a,o.b].join('/')
 const rdMoney=v=>Number(v).toLocaleString('ru-RU',{maximumFractionDigits:4,minimumFractionDigits:2})
 const rdColor=v=>v>0?'var(--long)':v<0?'var(--short)':'var(--muted)'
 const rdFresh=o=>Date.now()-o.ts<=5000&&Date.now()-o.ts>=-1000
+$('liqOnly').checked=savedRadar.liqOnly!==false
+function capFor(o){return o.bands[$('liqBand').value][+$('liqBuffer').value]}
+function passes(o){return capFor(o).ok&&+o.fillPct>=95}
+function limitText(o){
+ const c=capFor(o)
+ return +o.fillPct<95?'Шаг лота · '+rdMoney(o.fillPct)+'% объёма':['Вход · продажа A','Вход · покупка B','Выход · покупка A','Выход · продажа B','Лимит ордера'][c.side]
+}
+function verifiedPairs(){
+ const list=(rdData?.rows||[]).filter(o=>rdFresh(o)&&passes(o)&&+o.net>0&&+o.net>=settings.minNetProfit&&+o.entry>=settings.minSpread&&+o.entry<=settings.maxSpread&&(!settings.onlyAB||[o.a,o.b].every(i=>i===state.a||i===state.b)))
+ const sort=settings.sortBy
+ list.sort((a,b)=>sort==='asset'?a.s.localeCompare(b.s):sort==='spread'?b.entry-a.entry:b.net-a.net)
+ const top=list.slice(0,20)
+ const label='По стаканам · '+$('rdBudget').value+' на B · цель '+$('rdGoal').value+'% · без фандинга · до 3 тикеров из поиска VWAP'
+ const fp=JSON.stringify([label,list.length,top.map(o=>[rdId(o),o.entry,o.net,capFor(o).cost])])
+ if(lastArb===fp)return
+ lastArb=fp
+ el.arbCount.textContent=label
+ el.arbCountBadge.textContent=list.length
+ el.arbList.innerHTML=top.map(o=>`<div tabindex="0" role="button" class="arb-item" data-verified="${rdId(o)}"><span class="arb-badge">${o.s.slice(0,-4)} · VWAP</span><div class="arb-leg"><span class="lbl">Лонг</span><span class="val long">${EX_NAMES[o.b]}</span></div><span class="arb-arrow">→</span><div class="arb-leg"><span class="lbl">Шорт</span><span class="val short">${EX_NAMES[o.a]}</span></div><div class="arb-profit"><div class="main">${obPct(o.entry)}</div><div class="small">Глубина до ${rdMoney(capFor(o).cost)} ${o.unit}</div><div class="net pos">При цели ${rdMoney(o.net)} ${o.unit}</div></div></div>`).join('')||'<div class="arb-empty">Нет подтверждённых связок. Проверь стаканы, фильтры и настройки поиска VWAP.</div>'
+}
 function rdSave(){
- const d={ids:[...rdChosen],pins:[...rdPins],fees:Object.fromEntries([...obWS].map(i=>[i,rdRate(i)])),paused:rdPaused}
- for(const id of ['rdAssets','rdBudget','rdGoal','rdView','rdSort'])d[id]=$(id).value
+ const d={liqOnly:$('liqOnly').checked,ids:[...rdChosen],pins:[...rdPins],fees:Object.fromEntries([...obWS].map(i=>[i,rdRate(i)])),paused:rdPaused}
+ for(const id of ['rdAssets','rdBudget','rdGoal','rdView','rdSort','liqBand','liqBuffer'])d[id]=$(id).value
  try{localStorage.setItem(rdStore,JSON.stringify(d))}catch{}
 }
 function rdApply(){
@@ -2757,7 +2794,7 @@ function rdChange(){
  rdApply();rdSave();rdKey='';rdNext=0;rdLimit=10;rdPoll()
 }
 for(const id of ['rdAssets','rdGoal','rdBudget'])$(id).oninput=rdChange
-for(const id of ['rdSort','rdView'])$(id).onchange=()=>{rdLimit=10;rdKeep=false;rdSave();rdDraw()}
+for(const id of ['rdSort','rdView','liqOnly','liqBand','liqBuffer'])$(id).onchange=()=>{if(obLast&&validBook(obLast))obPaint(obLast);rdLimit=10;rdKeep=false;rdSave();rdDraw()}
 $('rdFilters').onclick=()=>{rdChosen.clear();for(const id of grouped())if(obWS.has(id))rdChosen.add(id);rdChange()}
 $('rdAll').onclick=()=>{for(const id of obWS)rdChosen.add(id);rdChange()}
 $('rdClear').onclick=()=>{rdChosen.clear();rdChange()}
@@ -2776,7 +2813,7 @@ function rdOpen(o){
 function rdDetail(){
  const o=rdData?.rows.find(r=>rdId(r)===rdSelected&&rdFresh(r))
  const box=$('rdPick')
- box.hidden=!o||[state.asset,state.a,state.b].join('/')!==rdSelected||$('obSize').value!==$('rdBudget').value||$('obMode').value!=='usdt'
+ box.hidden=!o||!passes(o)||[state.asset,state.a,state.b].join('/')!==rdSelected||$('obSize').value!==$('rdBudget').value||$('obMode').value!=='usdt'
  if(box.hidden)return
  box.textContent='Поиск · '+when(o.ts,true)+' · при цели '+$('rdGoal').value+'% результат '+val(+o.net,4)+' '+o.unit+' · при закрытии сейчас '+val(+o.instant,4)+' '+o.unit+' · покупка '+rdMoney(o.notional)+' '+o.unit+' · доступно по глубине и лимитам '+obFmt(o.cap)+' '+o.s.slice(0,-4)+' · в плюс до '+obFmt(o.profitable)+' '+o.s.slice(0,-4)+' · без фандинга'
 }
@@ -2784,7 +2821,9 @@ function rdDraw(){
  const d=rdData
  rdDetail()
  if(!d)return
- const rows=d.rows.filter(rdFresh),kind=$('rdView').value,sort=$('rdSort').value
+ if(!$('arbRaw').checked)verifiedPairs()
+ const fresh=d.rows.filter(rdFresh),eligible=fresh.filter(passes)
+ const rows=$('liqOnly').checked?eligible:fresh,kind=$('rdView').value,sort=$('rdSort').value
  const pinned=o=>rdPins.has(rdId(o))
  const results=rows.filter(o=>kind==='all'||(kind==='plus'?+o.net>0:pinned(o)))
  results.sort((a,b)=>Number(pinned(b))-Number(pinned(a))||(sort==='s'?a.s.localeCompare(b.s):sort==='slip'?+a.slip- +b.slip:+b[sort]- +a[sort])||rdId(a).localeCompare(rdId(b)))
@@ -2796,12 +2835,12 @@ function rdDraw(){
  rdKeep=true
  rdVisible=results
  const live=d.feeds.filter(x=>x.status==='WS').length
- $('rdState').textContent='Стаканы '+live+'/'+d.feeds.length+'   ·   Направлений '+rows.length+'   ·   В плюс при цели '+rows.filter(o=>+o.net>0).length
+ $('rdState').textContent='Стаканы '+live+'/'+d.feeds.length+' · По глубине '+eligible.length+'/'+fresh.length+'   ·   В плюс при цели '+eligible.filter(o=>+o.net>0).length
  $('rdTime').textContent=(d.historyError?'Ошибка записи истории · ':'')+when(d.time,true)+' · без фандинга'
  $('rdDiag').textContent=Object.entries(d.excluded).map(([m,n])=>m+' — '+n).join('   ·   ')+'\n'+d.feeds.map(x=>x.s.slice(0,-4)+' / '+EX_NAMES[x.id]+' — '+x.status).join('\n')
  $('rdMore').hidden=results.length<=rdLimit
  $('rdEmpty').hidden=results.length>0
- $('rdEmpty').textContent=rows.length?'Нет направлений по фильтру.':live<2?'Ожидаю свежие стаканы двух бирж.':'Нет подходящих объёмов или пар. Проверь диагностику ниже.'
+ $('rdEmpty').textContent=rows.length?'Нет направлений по фильтру.':fresh.length?'Объёма в заданном диапазоне недостаточно или мешает шаг лота. Сними фильтр для подробностей.':live<2?'Ожидаю свежие стаканы двух бирж.':'Нет подходящих объёмов или пар. Проверь диагностику ниже.'
  const body=$('rdBody'),seen=new Set()
  const nodes=new Map(Array.from(body.children).map(n=>[n.dataset.pair,n]))
  results.slice(0,rdLimit).forEach((o,j)=>{
@@ -2821,16 +2860,16 @@ function rdDraw(){
   cells[1].innerHTML=EX_NAMES[o.a]+' <span style="color:var(--muted)"> / </span> '+EX_NAMES[o.b]+'<small>'+quoteAge(o.ts,Date.now())+(o.local?' *':'')+'</small>'
   cells[2].textContent=obPct(o.entry);cells[3].textContent=obPct(o.close)
   cells[4].textContent=rdMoney(o.fees);cells[5].textContent=rdMoney(o.slip)
-  cells[6].textContent=+o.profitable>0?rdMoney(o.profitableCost):'—'
+  cells[6].innerHTML='<b style="color:'+(passes(o)?'var(--text)':'var(--short)')+'">'+rdMoney(capFor(o).cost)+'</b><small>'+(+o.profitable>0?rdMoney(o.profitableCost):'—')+' · '+limitText(o)+'</small>'
   cells[6].title='Глубина до '+rdMoney(o.capCost)+' '+o.unit
-  cells[7].innerHTML='<b style="color:'+rdColor(+o.net)+'">'+val(+o.net,4)+'</b><small>'+obPct(o.pct)+'</small>'
+  cells[7].innerHTML=!passes(o)?'<small style="color:var(--short)">Вне лимита</small>':'<b style="color:'+rdColor(+o.net)+'">'+val(+o.net,4)+'</b><small>'+obPct(o.pct)+'</small>'
   cells[8].textContent='↗'
   if(body.children[j]!==tr)body.insertBefore(tr,body.children[j]||null)
  })
  for(const [k,n] of nodes)if(!seen.has(k))n.remove()
 }
 function rdReset(msg){
- rdData=null;rdVisible=[];$('rdBody').replaceChildren();$('rdState').textContent=msg;$('rdEmpty').hidden=true
+ rdData=null;rdVisible=[];if(!$('arbRaw').checked)verifiedPairs();$('rdBody').replaceChildren();$('rdState').textContent=msg;$('rdEmpty').hidden=true
  $('rdTime').textContent='';$('rdMore').hidden=true;$('rdDiag').textContent='';$('rdPick').hidden=true
 }
 function rdPoll(){
@@ -2849,7 +2888,7 @@ function rdPoll(){
  if(ids.length<2||syms.length*ids.length>18)return rdReset('Выбери от 2 до '+Math.floor(18/syms.length)+' бирж для этого списка')
  if(!(budget>0)||goal===''||Math.abs(+goal)>20||ids.some(i=>rdRate(i)===''||+rdRate(i)<0||+rdRate(i)>5))return rdReset('Проверь бюджет, комиссии и цель от −20 до +20%')
  if(rdData&&Date.now()-rdData.time>5000)rdReset('Связь прервана · жду обновления')
- else if(rdVisible.some(o=>!rdFresh(o)))rdDraw()
+ else if(rdData?.rows.some(o=>!rdFresh(o)))rdDraw()
  if(rdRequest||Date.now()<rdNext||Date.now()<rdBusy)return
  const req=rdRequest=new AbortController(),timer=setTimeout(()=>req.abort(),5500)
  rdBusy=Date.now()+750
@@ -2860,8 +2899,8 @@ function rdPoll(){
  }).catch(()=>{if(req===rdRequest)rdReset('Сервер недоступен · повторяю подключение')}).finally(()=>{clearTimeout(timer);if(req===rdRequest){rdRequest=null;rdNext=Date.now()+500}})
 }
 $('rdCSV').onclick=()=>{
- const lines=['asset;quote;short;long;utc;quantity;notional;entry_pct;exit_pct;goal_pct;fees;slippage;scenario_pnl;scenario_pct;depth_qty;positive_qty;immediate_pnl']
- for(const o of rdVisible.filter(rdFresh))lines.push([o.s.slice(0,-4),o.unit,o.a,o.b,new Date(o.ts).toISOString(),o.qty,o.notional,o.entry,o.close,$('rdGoal').value,o.fees,o.slip,o.net,o.pct,o.cap,o.profitable,o.instant].join(';'))
+ const lines=['asset;quote;short;long;utc;quantity;notional;entry_pct;exit_pct;goal_pct;fees;slippage;scenario_pnl;scenario_pct;depth_qty;positive_qty;immediate_pnl;band_bps;reserve_pct;liquid_cost;passes_liquidity']
+ for(const o of rdVisible.filter(rdFresh))lines.push([o.s.slice(0,-4),o.unit,o.a,o.b,new Date(o.ts).toISOString(),o.qty,o.notional,o.entry,o.close,$('rdGoal').value,o.fees,o.slip,o.net,o.pct,o.cap,o.profitable,o.instant,$('liqBand').value,[100,150,200][+$('liqBuffer').value],capFor(o).cost,Number(passes(o))].join(';'))
  if(lines.length===1)return toast('Нет свежих строк для выгрузки')
  const a=document.createElement('a');a.download='ScannerPro-VWAP.csv';a.href=URL.createObjectURL(new Blob(['\uFEFF'+lines.join('\r\n')],{type:'text/csv;charset=utf-8'}));a.click();setTimeout(()=>URL.revokeObjectURL(a.href),3000)
 }

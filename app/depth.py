@@ -123,7 +123,7 @@ def calculate(a,b,la,lb,size,mode,fa,fb):
     fee_in=(sellA['value']*fa+buyB['value']*fb)/100
     fee_out=(buyA['value']*fa+sellB['value']*fb)/100
     gross=sellA['value']-buyB['value']+sellB['value']-buyA['value']
-    return dict(qty=q,step=step,notional=buyB['value'],entry=entry,close=close,
+    return dict(**liquidity(curves(a),curves(b),la,lb,q,size,mode),qty=q,step=step,notional=buyB['value'],entry=entry,close=close,
         bestIn=diff(a['bids'][0][0],b['asks'][0][0]),bestOut=diff(a['asks'][0][0],b['bids'][0][0]),
         sellA=sellA,buyB=buyB,buyA=buyA,sellB=sellB,fee=fee_in+fee_out,
         netIn=entry-fee_in*100/buyB['value'],instant=gross-fee_in-fee_out)
@@ -180,7 +180,7 @@ from bisect import bisect_left
 
 class Curve:
     def __init__(self,levels):
-        self.p=[];self.q=[D(0)];self.v=[D(0)]
+        self.bands={};self.p=[];self.q=[D(0)];self.v=[D(0)]
         for p,q in levels:
             self.p.append(p)
             self.q.append(self.q[-1]+q)
@@ -236,6 +236,43 @@ def assess(a,b,la,lb,fa,fb,goal,size,mode):
     fees=((short+cost)*fa+(long+sell)*fb)/100
     slip=qty*(sa.p[0]-bb.p[0]+sb.p[0]-target)-gross
     instant=short-long+sell-buy-((short+buy)*fa+(long+sell)*fb)/100
-    return dict(qty=qty,notional=long,entry=(short/long-1)*100,close=(buy/sell-1)*100,
+    return dict(**liquidity(a,b,la,lb,qty,size,mode),qty=qty,notional=long,entry=(short/long-1)*100,close=(buy/sell-1)*100,
                 net=gross-fees,pct=(gross-fees)*100/long,fees=fees,slip=max(D(0),slip),instant=instant,
                 cap=n*step,capCost=bb.value(n*step),profitable=profitable,profitableCost=bb.value(profitable))
+
+
+def band_qty(curve,bid,bps):
+    # All consumed prices, including the last partial level, must lie in the band.
+    key=(bid,bps)
+    if key not in curve.bands:
+        edge=curve.p[0]*(10000-bps if bid else 10000+bps)/10000
+        lo,hi=0,len(curve.p)
+        while lo<hi:
+            mid=(lo+hi)//2
+            if (curve.p[mid]>=edge if bid else curve.p[mid]<=edge):lo=mid+1
+            else:hi=mid
+        curve.bands[key]=curve.q[lo]
+    return curve.bands[key]
+
+def liquidity(a,b,la,lb,q,size,mode):
+    step=common(la.step,lb.step)
+    sides=(a[0],b[1],a[1],b[0])
+    bands={}
+    for bps in (5,10,20,50,100):
+        volumes=[band_qty(c,i in (0,3),bps) for i,c in enumerate(sides)]
+        index=min(range(4),key=volumes.__getitem__)
+        depth=volumes[index]
+        # Exchange limits apply to the position itself, not the unused depth buffer.
+        caps=[]
+        for reserve in (100,150,200):
+            cap=min(depth*100/reserve,la.maximum,lb.maximum)
+            qty=(cap//step)*step
+            if (qty<max(step,la.minimum,lb.minimum)
+                or min(c.value(qty) for c in a)<la.notional
+                or min(c.value(qty) for c in b)<lb.notional):
+                qty=D(0)
+            caps.append(dict(qty=qty,cost=b[1].value(qty),ok=q<=qty,
+                             side=index if depth*100/reserve<=min(la.maximum,lb.maximum) else 4))
+        bands[bps]=caps
+    actual=b[1].value(q) if mode=='usdt' else q
+    return dict(bands=bands,fillPct=actual*100/size)

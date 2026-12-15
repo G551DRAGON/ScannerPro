@@ -75,4 +75,31 @@ class Depth(unittest.TestCase):
         self.assertLess(self.scenario('2.2','0','0')['net'],0)
     def test_scenario_limit(self):
         with self.assertRaises(ValueError):self.scenario('7.1')
+    def test_exit_limits_liquidity(self):
+        self.b['bids']=[(D(99),D('1.4')),(D(98),D(10))]
+        x=self.scenario()
+        self.assertGreater(x['net'],0)
+        one,buffered,double=x['bands'][10]
+        self.assertTrue(one['ok'])
+        self.assertFalse(buffered['ok'])
+        self.assertEqual((buffered['side'],buffered['qty'],buffered['cost']),(3,D('.9'),90))
+        self.assertEqual(double['cost'],70)
+        self.assertEqual(self.calc('1')['bands'],x['bands'])
+    def test_band_edges(self):
+        self.b['asks']=[(D(100),D('.5')),(D('100.1'),D(1)),(D('100.11'),D(10))]
+        x=self.scenario()
+        self.assertFalse(x['bands'][5][0]['ok'])
+        self.assertTrue(x['bands'][10][1]['ok'])
+        self.assertEqual(x['bands'][10][0]['cost'],D('150.1'))
+        self.assertTrue(x['bands'][20][2]['ok'])
+    def test_insufficient_at_minimum(self):
+        self.lot=Lot(D('.1'),D('1.5'))
+        self.assertEqual(self.scenario('2')['bands'][10][1]['qty'],0)
+    def test_maximum_is_not_buffered(self):
+        self.lot=Lot(D('.1'),D('.1'),maximum=D(1))
+        cap=self.scenario()['bands'][10][1]
+        self.assertEqual((cap['qty'],cap['side'],cap['ok']),(1,4,True))
+    def test_lot_rounding(self):
+        self.lot=Lot(D(1),D(1))
+        self.assertLess(self.scenario('190',mode='usdt')['fillPct'],95)
 if __name__=='__main__':unittest.main()
