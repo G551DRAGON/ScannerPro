@@ -5,7 +5,8 @@ from depth import Lot,dec,need,verify,calculate
 
 IDS=dict(zip('binance bitget bybit okx gate bingx mexc kucoin htx crypto deribit whitebit weex phemex hyperliquid dydx bitunix'.split(),
              'binanceusdm bitget bybit okx gate bingx mexc kucoinfutures htx cryptocom deribit whitebit weex phemex hyperliquid dydx bitunix'.split()))
-TYPES={'binance':'linear','bitget':'swap','bybit':'linear','gate':'swap','okx':'swap'}
+IDS.update({i:i for i in ('blofin','bitrue','bitfinex','xt','poloniex')})
+TYPES={'bitrue':'linear','binance':'linear','bitget':'swap','bybit':'linear','gate':'swap','okx':'swap'}
 def now():return time.time_ns()//1000000
 
 def market_info(id,ex,base):
@@ -16,7 +17,7 @@ def market_info(id,ex,base):
     m=min(candidates,key=lambda x:('USDT','USDC','USD').index(x['quote']))
     info=m['limits']
     # Some venues publish base quantities even though they also specify a contract denomination.
-    factor=dec(m['contractSize']) if id in ('gate','okx','kucoin','htx','mexc') else D(1)
+    factor=dec(m['contractSize']) if id in ('gate','okx','kucoin','htx','mexc','blofin','bitrue','bitfinex','xt','poloniex') else D(1)
     step=m['precision']['amount']
     need(step is not None,'Нет шага количества')
     if ex.precisionMode==ccxt.DECIMAL_PLACES:step=D(1).scaleb(-int(step))
@@ -353,10 +354,11 @@ async def ticker_stream(id,s,emit):
                 emit(dict(ts=ts,price=value),None)
 
 # Only USDT linear swaps with matching last-trade semantics are eligible.
-EXTRA={'kucoin','mexc','htx','whitebit','weex','phemex'}
+EXTRA={'blofin','bitrue','bitfinex','xt','poloniex','kucoin','mexc','htx','whitebit','weex','phemex'}
 async def trade_stream(id,s,emit):
     import ccxt.pro as pro
-    ex=getattr(pro,IDS[id])({'aiohttp_trust_env':True,'timeout':12000,'newUpdates':True})
+    opts={'fetchMarkets':{'types':[TYPES[id]]}} if id in TYPES else {}
+    ex=getattr(pro,IDS[id])({'aiohttp_trust_env':True,'timeout':12000,'newUpdates':True,'options':opts})
     ex.has['fetchCurrencies']=False
     try:
         await asyncio.wait_for(ex.load_markets(),25)
@@ -471,7 +473,7 @@ def radar(path):
     _,_,symbols,mode,amount,goal,venues=path.split('/')
     symbols=list(dict.fromkeys(symbols.split(',')))
     fees=dict(item.split(':') for item in venues.split(','))
-    need(1<=len(symbols)<=3 and 2<=len(fees)<=17 and len(symbols)*len(fees)<=18,'До 3 монет и 18 потоков одновременно')
+    need(1<=len(symbols)<=3 and 2<=len(fees)<=len(IDS) and len(symbols)*len(fees)<=22,'До 3 монет и 22 потоков одновременно')
     need(all(re.fullmatch('[A-Z0-9]{1,28}USDT',s) for s in symbols) and set(fees)<=IDS.keys(),'Проверь тикер и площадки')
     need(mode in ('usdt','base') and re.fullmatch(r'[0-9]{1,12}(?:\.[0-9]{1,12})?',amount) and dec(amount)>0,'Проверь размер позиции')
     need(re.fullmatch(r'-?[0-9]{1,2}(?:\.[0-9]{1,6})?',goal) and abs(dec(goal))<=20,'Цель от −20 до +20%')

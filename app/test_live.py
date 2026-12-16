@@ -39,7 +39,7 @@ class Streams(unittest.TestCase):
         with self.assertRaises(ValueError):live.handle('/live/BTCUSDT/binance/bitget/base/1/0/0/binance,bitget,bad')
     def test_adapters(self):
         import ccxt.pro as pro
-        self.assertEqual(len(live.IDS),17)
+        self.assertEqual(len(live.IDS),22)
         for id in live.IDS.values():
             if id!='bitunix':self.assertTrue(hasattr(getattr(pro,id),'watch_order_book'))
 
@@ -281,3 +281,72 @@ class CatalogTests(unittest.TestCase):
             path='/catalog/BTCUSDT/okx,bingx/100/10/1'
             self.assertEqual(len(c.read(path)['pairs']),2)
             self.assertTrue(c.read(path)['wait'])
+
+class FundingMarkets(unittest.TestCase):
+    def setUp(self):
+        import server
+        self.api=server
+        self.cache=server.MarketCache()
+        self.t=1800000000000
+        p=patch.object(live,'now',return_value=self.t)
+        p.start()
+        self.addCleanup(p.stop)
+
+    def test_priority(self):
+        self.assertEqual(len(set(self.api.PRIORITY)),21)
+        with patch.object(self.cache,'get',return_value=(None,0,'offline')):
+            rows=self.cache.read('/markets/BTCUSDT/'+','.join(self.api.PRIORITY)+'/full')
+            self.assertEqual(len(rows),21)
+            self.assertEqual(rows['kraken']['quote'],'USD')
+            self.assertFalse(any('rate' in x for x in rows.values()))
+
+    def test_reject(self):
+        for path in ('/markets/aUSDT/okx/full','/markets/BTCUSDT/alien/full','/markets/BTCUSDT/okx/post'):
+            with self.assertRaises(ValueError):self.cache.read(path)
+
+    def test_units(self):
+        f=self.api.funding
+        self.assertEqual(f('gate',dict(funding_rate='-0.0004',funding_next_apply=1800003600,funding_interval=14400)),
+                         dict(rate=-0.0004,next=self.t+3600000,hours=4))
+        self.assertAlmostEqual(f('bitunix',dict(fundingRate='0.002531'))['rate'],.00002531)
+        self.assertEqual(f('okx',dict(fundingRate='0',fundingTime=self.t+1000,nextFundingTime=self.t+7201000))['hours'],2)
+        self.assertIsNone(f('binance',dict(lastFundingRate='NaN'))['rate'])
+        self.assertIsNone(f('binance',dict(lastFundingRate='0'))['hours'])
+
+    def test_symbols(self):
+        pick=self.api.instrument
+        self.assertEqual(pick('kucoin','BTCUSDT',dict(data=[{'symbol':'XBTUSDTM'}]))['symbol'],'XBTUSDTM')
+        with self.assertRaises(StopIteration):pick('blofin','BTCUSDT',dict(data=[{'instId':'BTC-USD'}]))
+        with self.assertRaises(ValueError):pick('binance','BTCUSDT',dict(symbol='ETHUSDT'))
+
+    def test_turnover(self):
+        t=self.api.ticker
+        self.assertEqual(t('okx',dict(volCcy24h='4',last='50')),dict(price=50,turnover=200,approx=True))
+        self.assertIsNone(t('okx',dict(vol24h=1000,last=2))['turnover'])
+        self.assertEqual(t('binance',dict(quoteVolume=250,lastPrice=12))['turnover'],250)
+        self.assertIsNone(t('bitget',dict(quoteVolume=-1))['turnover'])
+
+    def test_clock_and_errors(self):
+        with patch.object(self.cache,'get',return_value=(dict(result=dict(list=[dict(symbol='BTCUSDT',nextFundingTime=self.t-1000,fundingRate='.01',turnover24h='350',lastPrice='1')])),self.t,'')):
+            x=self.cache.read('/markets/BTCUSDT/bybit/full')['bybit']
+            self.assertIsNone(x['rate'])
+            self.assertEqual(x['turnover'],350)
+        with patch.object(self.cache,'get',side_effect=[(None,0,'HTTP 403'),(dict(symbol='BTCUSDT',lastFundingRate='0',nextFundingTime=self.t+60000),self.t,'')]):
+            x=self.cache.read('/markets/BTCUSDT/binance/full')['binance']
+            self.assertEqual(x['rate'],0)
+            self.assertEqual(x['qError'],'HTTP 403')
+
+    def test_phemex_result(self):
+        for k in ('result','data'):
+            x=self.api.instrument('phemex','ETHUSDT',{k:[dict(symbol='ETHUSDT',turnoverRv='340',closeRp='100')]})
+            self.assertEqual(self.api.ticker('phemex',x),dict(price=100,turnover=340,approx=False))
+
+    def test_poloniex_upcoming(self):
+        x=self.api.funding('poloniex',dict(fT=self.t,nFT=self.t+14400000,fR='.005',nFR='-.0002'))
+        self.assertEqual(x,dict(rate=-.0002,next=self.t+14400000,hours=4))
+
+    def test_shared_cache(self):
+        with patch.object(self.cache.pool,'submit') as submit:
+            for symbol in ('BTCUSDT','ETHUSDT'):
+                self.cache.read('/markets/'+symbol+'/lbank/full')
+            self.assertEqual(submit.call_count,1)

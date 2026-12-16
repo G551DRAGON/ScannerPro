@@ -560,7 +560,7 @@ body,.watch-btn,.ex-btn{transition:none}.watch-slot.empty .watch-btn{background:
 <body>
 <dialog class="panel" id="picker"><header><b id="pickTitle"></b><form method="dialog"><button class="uiBtn">Закрыть</button></form></header>
 <input type="search" id="pickQuery" aria-label="Поиск" autocomplete="off">
-<div id="pickOptions"><select id="pickGroup" aria-label="Группа"></select><button class="uiBtn" id="pickAll">Все 20</button><button class="uiBtn" id="pickNone">Снять все</button></div>
+<div id="pickOptions"><select id="pickGroup" aria-label="Группа"></select><button class="uiBtn" id="pickMain">Приоритетные 21</button><button class="uiBtn" id="pickAll">Все 30</button><button class="uiBtn" id="pickNone">Снять все</button></div>
 <div id="pickList"></div><footer><small id="pickSummary"></small><button class="uiBtn hot" id="pickApply">Применить</button></footer></dialog>
 <dialog class="panel" id="moveBox"><header><b id="moveTitle"></b><form method="dialog"><button class="uiBtn">Закрыть</button></form></header><div id="moveOptions"></div></dialog>
 <aside id="skin" hidden aria-label="Внешний вид">
@@ -602,7 +602,7 @@ body,.watch-btn,.ex-btn{transition:none}.watch-slot.empty .watch-btn{background:
 </div>
 
 <div class="card" id="network" hidden style="padding:13px 15px">
-<div class="flexUI" style="flex-wrap:wrap"><strong id="netmode"></strong><label class="chk"><input type="checkbox" id="streams" checked>WebSocket для плиток · до 17 площадок</label>
+<div class="flexUI" style="flex-wrap:wrap"><strong id="netmode"></strong><label class="chk"><input type="checkbox" id="streams" checked>WebSocket для плиток · до 22 площадок</label>
 <label>Трафик <select id="netLoad"><option value="auto">Авто</option><option value="low">Экономия для VPN</option><option value="full">Стандарт</option></select></label><span id="quality"></span></div>
 <p id="quotes" style="font:600 14px/1.8 system-ui;color:var(--accent);overflow-wrap:anywhere"></p>
 <button disabled class="uiBtn" id="adopt" style="margin-bottom:10px">Сравниваем каналы…</button><div class="noteUI">Пара по качеству связи · сначала доля успешных ответов REST, затем скорость. Цены для справки, включая другие типы рынков. «Нет тикера» означает, что в ответе нет цены выбранной монеты. Архив исключён из расчётов. Jupiter и Raydium показывают справочные USD-цены токенов Solana, включая cbBTC. Они не участвуют в спредах и замерах доступности BTC. Для FLOKI цена контрактов 1000FLOKI и kFLOKI пересчитана на одну монету.</div><details><summary style="cursor:pointer;font-size:14px">Диагностика сети и сравнение с VPN</summary>
@@ -620,6 +620,38 @@ body,.watch-btn,.ex-btn{transition:none}.watch-slot.empty .watch-btn{background:
 <div class="deskPct"><span title="По последним доступным ценам">A − B · Last</span><b id="pairNow">—</b></div>
 <button class="uiBtn" id="watchQuick">＋ Наблюдать</button><button class="uiBtn hot" id="rdGo">Поиск VWAP</button><button class="uiBtn" id="obGo">Стаканы</button><button class="uiBtn" id="chartQuick">График ↗︎</button>
 </div>
+<style>
+#marketTabs,.fundBar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:12px 0}
+#marketTabs button[aria-pressed=true]{color:var(--accent);border-color:var(--accent);background:var(--card-2)}
+#fundPanel{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;min-width:0}
+#fundPanel h3{margin:0 auto 0 0;font-size:17px}
+#fundPanel select,#fundPanel input{background:var(--card-2);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:8px}
+#fundPanel input{width:125px}
+.fundBar label,#fundPanel p{color:var(--muted);font:13px/1.6 system-ui}
+.fundCols{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.fundCols section{min-width:0;overflow:auto;max-height:68vh;border:1px solid var(--line);border-radius:10px}
+.fundCols table{border-collapse:collapse;font:13px system-ui;font-variant-numeric:tabular-nums;width:100%;white-space:nowrap}
+.fundCols td,.fundCols th{padding:10px;text-align:right;border-bottom:1px solid var(--line)}
+.fundCols th{position:sticky;top:0;background:var(--card-2);color:var(--muted)}
+.fundCols tr:hover{background:var(--card-2)}
+.fundCols :is(td,th):first-child{text-align:left}
+.fundCols small{display:block;color:var(--muted);font-size:12px;margin-top:3px}
+#workControls[hidden],#board[hidden],#fundPanel[hidden]{display:none!important}
+@media(max-width:1210px){.fundCols{grid-template-columns:1fr}.fundCols section{max-height:52vh}}
+</style>
+<nav id="marketTabs" aria-label="Рынки"><button class="uiBtn" id="spreadTab" aria-pressed="true">Спреды</button><button class="uiBtn" id="fundTab" aria-pressed="false">Арбитраж фандинга</button></nav>
+<section id="fundPanel" hidden>
+<div class="fundBar"><h3 id="fundTitle">Фандинг</h3>
+<label>Сравнить <select id="fundMode"><option value="all">Все различия</option><option value="rate">Разные ставки</option><option value="time">Разное время или период</option><option value="both">Ставка и время</option></select></label>
+<label>На сторону, USDT <input type="number" id="fundSize" min="0" step="any"></label>
+<label>Мин. оборот 24 ч <input type="number" min="0" id="fundTurn"></label></div>
+<p id="fundInfo" aria-live="polite"></p>
+<div class="fundCols">
+<section><table><thead><tr><th>Лонг / Шорт</th><th>Различия</th><th>Ближайшая выплата</th><th>До затрат</th><th>Проверка</th></tr></thead><tbody id="fundPairs"></tbody></table></section>
+<section><table><thead><tr><th>Биржа</th><th>Ставка</th><th>Период</th><th>Выплата · местное</th><th>Оборот 24 ч</th></tr></thead><tbody id="fundRates"></tbody></table></section>
+</div>
+<p>Сравниваются бессрочные контракты USDT на выбранный актив. При разных сроках учитывается только ближайшая выплата, при совпадении — обе. Знак «+» означает, что лонг платит шорту. Ставки могут измениться. Расчёт не включает комиссии, движение цены, проскальзывание и проверку глубины. «≈» — оценка оборота по последней цене или время по обратному отсчёту биржи. Прочерк — нет подтверждённых данных.</p>
+</section>
 <div id="workControls"><select id="layout" aria-label="Раскладка"><option value="1">Одна колонка</option><option value="2">Две колонки</option><option value="3">Три колонки</option></select><input id="split" type="range" min="32" max="68" aria-label="Ширина левой колонки" title="Ширина левой колонки"><small>Перетащи блок за ⠿ или нажми на него для перемещения</small><button id="resetBoard">Сбросить раскладку</button></div><main id="board"></main>
 <!-- WATCHLIST -->
 <div class="card watch-card" data-card="watchlist">
@@ -641,9 +673,9 @@ body,.watch-btn,.ex-btn{transition:none}.watch-slot.empty .watch-btn{background:
   <div class="card-body">
     <div class="ex-block">
       <div class="ex-block-head">
-        <span class="ex-block-title">Биржи (<b id="exCount">0</b> из 20)</span>
+        <span class="ex-block-title">Биржи (<b id="exCount">0</b> из 30)</span>
         <div class="ex-quick">
-          <button data-quick="all" type="button">Все</button>
+          <button data-quick="main" type="button">Приоритетные 21</button><button data-quick="all" type="button">Все</button>
           <button data-quick="core" type="button">Быстрый старт</button>
           <button data-quick="cors" type="button">Основные CEX</button>
           <button data-quick="dex" type="button">DEX</button>
@@ -659,6 +691,11 @@ body,.watch-btn,.ex-btn{transition:none}.watch-slot.empty .watch-btn{background:
       <label>Taker %<input type="number" id="setFee" value="0.06" min="0" step="0.01"></label>
       <label>Удержание, ч<input type="number" id="setHold" value="8" min="0" step="1"></label>
 
+      <label>Объём сделки, USDT<input id="dealSize" type="number" step="any" min="0"></label>
+      <label>Мин. оборот 24 ч, USDT<input id="minTurn" type="number" step="any" min="0" value="0"></label>
+      <label>Жизнь связки от, с<input id="ageFrom" type="number" min="0" max="3600" value="0"></label>
+      <label>Жизнь связки до, с<input id="ageTo" type="number" min="0" max="3600" value="0"></label>
+      <p class="noteUI" style="grid-column:1/-1" id="limitNote"></p>
       <label>Мин спред %<input type="number" id="setMinSpread" value="0.30" min="0" step="0.05"></label>
       <label>Макс спред %<input type="number" id="setMaxSpread" value="10" min="0.1" step="0.5"></label>
       <label>Мин чистая $<input type="number" id="setMinProfit" value="1" step="0.5"></label>
@@ -756,11 +793,11 @@ body,.watch-btn,.ex-btn{transition:none}.watch-slot.empty .watch-btn{background:
  </div>
 </div>
 <div class="card" data-card="radar">
- <div class="card-head" data-collapse="radar"><h3 class="card-title"><span class="sectionNo"></span> Поиск по стаканам <span class="card-sub">Фьючерсы · VWAP</span></h3><button class="collapse-btn">▼</button></div>
+ <div class="card-head" data-collapse="radar"><h3 class="card-title"><span class="sectionNo"></span> Поиск по стаканам <span class="card-sub">Фьючерсы · VWAP${ageText(o)}</span></h3><button class="collapse-btn">▼</button></div>
  <div class="card-body">
   <div class="obTools" id="rdTools">
    <label>До 3 тикеров<input id="rdAssets" title="Список для VWAP. Выбор актива сверху возвращает поиск к одной монете." maxlength="80" placeholder="Текущая монета" autocomplete="off"></label>
-   <label>Бюджет на B<input id="rdBudget" type="number" step="any" min="0" value="1000"></label>
+   <label>Объём сделки на B<input id="rdBudget" type="number" step="any" min="0" value="1000"></label>
    <label>Цель выхода, %<input id="rdGoal" type="number" min="-20" max="20" step="0.05" value="0"></label>
    <label>От лучшей цены<select id="liqBand"><option value="5">0,05%</option><option value="10" selected>0,10%</option><option value="20">0,20%</option><option value="50">0,50%</option><option value="100">1,00%</option></select></label>
    <label>Глубина к позиции<select id="liqBuffer"><option value="0">×1</option><option value="1" selected>×1,5</option><option value="2">×2</option></select></label>
@@ -777,12 +814,12 @@ body,.watch-btn,.ex-btn{transition:none}.watch-slot.empty .watch-btn{background:
   </div>
   <div class="rdBand" id="rdFoot"><button id="rdMore" class="uiBtn" hidden>Показать ещё</button><span>Суммы в валюте строки · ★ закрепляет направление · нажми строку для графика</span></div>
   <details class="rdDetails"><summary>Площадки и комиссии тейкера <span id="rdCount"></span></summary>
-   <div class="rdBand"><button class="uiBtn" id="rdFilters">Как в фильтрах</button><button class="uiBtn" id="rdAll">Все 17</button><button class="uiBtn" id="rdClear">Снять выбор</button><span>Комиссия в % за сделку. 0,06% — пример.</span></div>
+   <div class="rdBand"><button class="uiBtn" id="rdFilters">Как в фильтрах</button><button class="uiBtn" id="rdMain">Приоритетные · 16</button><button class="uiBtn" id="rdAll">Все 22</button><button class="uiBtn" id="rdClear">Снять выбор</button><span>Комиссия в % за сделку. 0,06% — пример.</span></div>
    <div id="rdVenues"></div>
   </details>
   <details class="rdDetails"><summary>Качество данных и причины исключения</summary><div id="rdDiag"></div></details>
   <details class="rdDetails"><summary>Как читать результат и лимиты</summary>
-   <p>Введи BTC ETH SOL через пробел или оставь поле пустым для текущего актива. Лимит — 18 сочетаний «монета × биржа» за один поиск. Выбор площадок для поиска независим от фильтров последних цен. В расчёт входят только синхронные контракты с одинаковой валютой котировки. Звёздочка у возраста означает локальное время получения.</p>
+   <p>Введи BTC ETH SOL через пробел или оставь поле пустым для текущего актива. Лимит — 22 сочетания «монета × биржа» за один поиск. Выбор площадок для поиска независим от фильтров последних цен. В расчёт входят только синхронные контракты с одинаковой валютой котировки. Звёздочка у возраста означает локальное время получения.</p>
    <p>По глубине — максимальная покупка B в пределах выбранного отклонения от лучшей цены на каждой из четырёх сторон. При ×1,5 для позиции на 100 монет требуется 150 монет в каждом стакане на каждой стороне. Учтены шаг и лимиты ордера. Нижняя цифра «в плюс» — отдельный сценарный предел по всей глубине. Текущие заявки могут исчезнуть до исполнения или выхода.</p>
    <p>Бюджет задаёт номинал покупки B в валюте строки. Количество округляется вниз до общего шага. Вход и выход сейчас показаны по VWAP. Цель выхода задаётся для лучших цен покупки A и продажи B. Модель сохраняет стакан B, а цены продажи в стакане A масштабирует до цели. Объёмы остаются прежними.</p>
    <p>«При цели» — сценарный результат с четырьмя комиссиями и проскальзыванием, уже учтённым в VWAP. Процент считается от номинала покупки B. «Лимит в плюс» — наибольшая покупка B, для которой результат строго положительный в этом сценарии, в пределах полученной глубины. Это не оптимальный объём. Без фандинга, задержек и изменения ликвидности. Достижение цели и исполнение не гарантированы.</p>
@@ -793,13 +830,13 @@ body,.watch-btn,.ex-btn{transition:none}.watch-slot.empty .watch-btn{background:
 <div class="card" data-card="depth">
  <div class="card-head" data-collapse="depth"><h3 class="card-title"><span class="sectionNo"></span> Стаканы и VWAP <span id="obPair" class="card-sub"></span></h3><button class="collapse-btn">▼</button></div>
  <div class="card-body">
- <div class="obTools"><label>Стаканы<select id="obSource"><option value="all">WS · все 17</option><option value="pair" selected>WS · только A/B</option><option value="rest">REST · A/B</option></select></label><label>Объём<input id="obSize" type="number" step="any" min="0" value="1000"></label>
+ <div class="obTools"><label>Стаканы<select id="obSource"><option value="all">WS · все 22</option><option value="pair" selected>WS · только A/B</option><option value="rest">REST · A/B</option></select></label><label>Объём<input id="obSize" type="number" step="any" min="0" value="1000"></label>
  <label>Единицы<select id="obMode"><option value="usdt">Бюджет B</option><option value="base">Монеты</option></select></label>
  <label>Тейкер A, %<input id="obA" type="number" min="0" max="5" step="0.01" value="0.06"></label>
  <label>Тейкер B, %<input id="obB" type="number" min="0" max="5" step="0.01" value="0.06"></label>
  <label>Показать<select id="obLevels"><option>5</option><option>10</option><option>20</option><option>50</option><option>100</option></select></label>
  <label title="После 6 секунд без синхронного потока для поддерживаемых пар">Резерв REST<input style="width:22px" type="checkbox" id="obBackup" checked></label><button class="uiBtn" id="obFlip">⇄ Направление</button><button class="uiBtn" id="obPause">Пауза</button></div>
- <details id="feedBox" hidden><summary><b id="feedCount"></b><span id="feedPair"></span></summary><div id="feedList"></div><small>Лучшая покупка / продажа · нажми для выбора A или B. Возраст данных с * считается по времени получения. В режиме «все 17» подписки независимы от фильтров цен.</small></details>
+ <details id="feedBox" hidden><summary><b id="feedCount"></b><span id="feedPair"></span></summary><div id="feedList"></div><small>Лучшая покупка / продажа · нажми для выбора A или B. Возраст данных с * считается по времени получения. В режиме «все 22» подписки независимы от фильтров цен.</small></details>
  <div id="obStatus" role="status"></div>
  <div id="rdPick" hidden></div><div id="obResult"></div>
  <div id="histBar"><button class="uiBtn" data-hours="0" aria-pressed="true">Сеанс</button><button class="uiBtn" data-hours="1">1 ч</button><button class="uiBtn" data-hours="12">12 ч</button><button class="uiBtn" data-hours="24">1 д</button><button class="uiBtn" data-hours="168">7 д</button><span id="histStats"></span></div>
@@ -984,6 +1021,16 @@ const EXCHANGES = {
   whitebit:{name:"WhiteBIT",liquidity:22,proxy:true,type:"cex"},
   weex:{name:"WEEX",liquidity:18,proxy:true,type:"cex"},
   phemex:{name:"Phemex",liquidity:15,proxy:true,type:"cex"},
+  lbank:{name:"LBank",type:"cex",proxy:true},
+  blofin:{name:"BloFin",type:"cex",proxy:true},
+  ourbit:{name:"Ourbit",type:"cex",proxy:true},
+  kraken:{name:"Kraken",type:"cex",proxy:true},
+  bitrue:{name:"Bitrue",type:"cex",proxy:true},
+  coinw:{name:"CoinW",type:"cex",proxy:true},
+  bitfinex:{name:"Bitfinex",type:"cex",proxy:true},
+  digifinex:{name:"DigiFinex",type:"cex",proxy:true},
+  xt:{name:"XT",type:"cex",proxy:true},
+  poloniex:{name:"Poloniex",type:"cex",proxy:true},
   // DEX
   hyperliquid:{name:"Hyperliquid",liquidity:600,proxy:true,type:"dex"},
   dydx:{name:"dYdX",liquidity:120,proxy:true,type:"dex"},
@@ -991,9 +1038,11 @@ const EXCHANGES = {
   gmx:{name:"GMX",liquidity:50,proxy:true,type:"dex"},
   raydium:{name:"Raydium",liquidity:40,proxy:true,type:"dex"},
 };
-const EX_IDS = Object.keys(EXCHANGES);
+const PRIORITY='binance bybit okx gate htx kucoin lbank bitunix blofin ourbit kraken bitrue mexc bitget bingx coinw bitfinex digifinex xt phemex poloniex'.split(' ')
+const EXTRA_MARKETS=new Set(["lbank", "blofin", "ourbit", "kraken", "bitrue", "coinw", "bitfinex", "digifinex", "xt", "poloniex"])
+const EX_IDS=[...new Set([...PRIORITY,...Object.keys(EXCHANGES)])]
 const EX_NAMES = Object.fromEntries(EX_IDS.map(id => [id, EXCHANGES[id].name]));
-const EX_LIQ = Object.fromEntries(EX_IDS.map(id => [id, EXCHANGES[id].liquidity * 1_000_000]));
+
 
 const toOkx=a=>a.replace("USDT","-USDT-SWAP"), fromOkx=s=>s.replace("-USDT-SWAP","USDT");
 const toGate=a=>a.replace("USDT","_USDT"), fromGate=s=>s.replace("_USDT","USDT");
@@ -1150,7 +1199,7 @@ async function fetchPricesDydx(get=fetchT){
   return m;
 }
 const solMints={"BTC": "cbbtcf3aa214zXHbiAZQwf4122FBYbraNdFqgw4iMij", "ETH": "7vfCXTUXx5WJV5JADk17DUJ4ksgau7utNKj4b963voxs", "SOL": "So11111111111111111111111111111111111111112", "JUP": "JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN", "RAY": "4k3Dyjzvzp8eMZWUXbBCjEvwSkkk59S5iCNLY3QrkX6R", "JTO": "jtojtomepa8beP8AuQc6eXt5FriJwfFMwQx2v2f9mCL", "PYTH": "HZ1JovNiVvGrGNiiYvEozEVgZ58xaU3RKwX8eACQBCt3"}
-const referenceVenue=i=>i==='jupiter'||i==='raydium'
+const referenceVenue=i=>i==='jupiter'||i==='raydium'||i==='kraken'
 function refLabel(asset){
  const base=asset.slice(0,-4)
  return ({BTC:'cbBTC',ETH:'ETH Portal',SOL:'wSOL'})[base]||base
@@ -1206,10 +1255,11 @@ async function fetchFunding(ex, asset) {
   try {
     switch(ex) {
       case "bybit": {
-        const r = await fetchT(`https://api.bybit.com/v5/market/funding/history?category=linear&symbol=${asset}&limit=1`);
-        if(!r.ok) return null; const j = await r.json();
-        const rate = parseFloat(j?.result?.list?.[0]?.fundingRate);
-        return { rate: Number.isFinite(rate)?rate:null, intervalH: 8 };
+        const r=await fetchT('https://api.bybit.com/v5/market/tickers?category=linear&symbol='+asset)
+        if(!r.ok)return null
+        const row=(await r.json())?.result?.list?.[0]
+        if(row?.symbol!==asset||!(+row.nextFundingTime>Date.now()))return null
+        return {rate:parseFloat(row.fundingRate),intervalH:+row.fundingIntervalHour||null}
       }
       case "okx": {
         const r = await fetchT(`https://www.okx.com/api/v5/public/funding-rate?instId=${toOkx(asset)}`);
@@ -1336,7 +1386,7 @@ const cache = { prices: { ts: 0, data: {} }, funding: {}, intervals: {} };
 const SETTINGS_KEY = "arb-settings-v5", EX_ENABLED_KEY = "arb-ex-enabled-v5", WATCH_KEY = "arb-watch-v5", COLLAPSE_KEY = "arb-collapse-v5";
 const DEFAULT_SETTINGS = { deposit:500, leverage:10, fee:0.06, holdHours:8, minSpread:0.30, maxSpread:10, minNetProfit:1, sortBy:"profit", onlyAB:false };
 let settings = { ...DEFAULT_SETTINGS };
-let enabledExchanges = new Set(['okx','binance','bitget','gate','bingx']);
+let enabledExchanges = new Set(PRIORITY);
 let watchSlots = [null, null, null, null, null];
 let collapsedCards = new Set(['signal','settings','profit','metrics','ab','watchlist']);
 
@@ -1480,7 +1530,8 @@ function renderExchangeToggles(){
 document.querySelectorAll('[data-quick]').forEach(btn=>{
   btn.addEventListener('click',()=>{
     const mode = btn.dataset.quick;
-    if(mode==='all') enabledExchanges = new Set(EX_IDS);
+    if(mode==='main') enabledExchanges=new Set(PRIORITY);
+    else if(mode==='all') enabledExchanges = new Set(EX_IDS);
     else if(mode==='none') enabledExchanges = new Set();
     else if(mode==='core') enabledExchanges = new Set(['okx','binance','bitget','gate','bingx']);
     else if(mode==='cors') enabledExchanges = new Set(pool);
@@ -1601,7 +1652,7 @@ function populateExchangeSelects(){
 }
 function setAsset(asset){
   if(!/^[A-Z0-9._-]{1,40}$/.test(asset)){el.assetInput.value=state.asset;return}
-  state.asset = asset; el.assetSelect.value = asset; el.assetInput.value = asset;
+  state.asset = asset;fundDraw();marketPoll(); el.assetSelect.value = asset; el.assetInput.value = asset;
   state.history = []; chartGeo = null;
   Object.keys(cache.funding).forEach(k=>{ if(k.endsWith(":"+asset)) delete cache.funding[k]; });
   renderWatchlist(); updateWatchlistMetrics(); tick();
@@ -1650,7 +1701,7 @@ function scanAllAssets(prices,partial=false){
 let tileSequence=EX_IDS.slice(),dragVenue=''
 try{
  const order=JSON.parse(localStorage.getItem('scanner.venueOrder')||'null')
- if(Array.isArray(order)&&order.slice().sort().join()===EX_IDS.slice().sort().join()){tileSequence=order;$('vSort').value='custom'}
+ if(Array.isArray(order)&&order.length&&order.every(i=>EX_IDS.includes(i))){tileSequence=[...new Set([...order,...EX_IDS])];$('vSort').value='custom'}
 }catch{}
 const tileNodes=new Map(),historyPrices=new Map(),favorites=new Set(),tileOrder=new Map()
 let oldOrder='',lastToast=0,lastActive='',targetSide='a',lastArb='',lastFull='',previousSymbol='',lastQuote=''
@@ -1658,6 +1709,7 @@ try{for(const id of JSON.parse(localStorage.getItem('favoriteCex')||'[]'))if(EX_
 const setText=(n,s)=>{if(n.textContent!==s)n.textContent=s}
 function toast(msg){$('toast').hidden=false;$('toast').textContent=msg;clearTimeout(lastToast);lastToast=setTimeout(()=>$('toast').hidden=true,2400)}
 function reveal(key){
+ if(!$('fundPanel').hidden)showFunding(false)
  if(ui.hidden.includes(key)){ui.hidden=ui.hidden.filter(x=>x!==key);arrange();styleUI()}
  collapsedCards.delete(key);applyCollapse();persistCollapse();cards[key].scrollIntoView({block:'start'})
 }
@@ -1734,10 +1786,10 @@ function renderTiles(prices){
  n.key=key;n.node.dataset.role=role;n.node.classList.toggle('empty',!good)
  setText(n.pin,pin?'★':'☆');n.pin.setAttribute('aria-pressed',pin)
  for(let r of ['a','b'])n[r].setAttribute('aria-pressed',role===r)
- setText(n.route,ref&&!solMints[asset.slice(0,-4)]?'Нет в списке':route)
+ setText(n.route,ref&&id!=='kraken'&&!solMints[asset.slice(0,-4)]?'Нет в списке':route)
  if(ref){
   n.a.disabled=n.b.disabled=n.node.querySelector('[data-do=graph]').disabled=true
-  n.node.querySelector('strong').textContent=EX_NAMES[id]+(solMints[asset.slice(0,-4)]?' · '+refLabel(asset)+'/USD':'')
+  n.node.querySelector('strong').textContent=EX_NAMES[id]+(id==='kraken'?' · USD':solMints[asset.slice(0,-4)]?' · '+refLabel(asset)+'/USD':'')
  }
  n.route.title=!good?link.note+' · '+channelInfo(id):(feed==='WS²'?'WebSocket через локальный сервер':feed==='WS'?'Время биржи':'Возраст от начала запроса REST')+' · '+channelInfo(id)+' · '+link.note
  n.node.dataset.source=good?(feed==='WS²'?'WS':feed):'offline'
@@ -1779,7 +1831,7 @@ el.tiles.onclick=async e=>{
  return
  }
  if(op==='more'){n.details.hidden=!n.details.hidden;return}
- if(referenceVenue(id))return toast('Справочная цена Solana в USD · вне расчёта спредов')
+ if(referenceVenue(id))return toast('Справочная цена в USD · вне расчёта спредов')
  if(op==='graph'){if(id!==state.a&&id!==state.b)place(id,'b');reveal('chart');return}
  place(id,op||targetSide)
 }
@@ -1804,13 +1856,13 @@ $('arbRaw').onchange=()=>{lastArb='';renderArb()}
 function renderArb(){
   $('arbHint').hidden=!$('arbRaw').checked
   if(!$('arbRaw').checked)return verifiedPairs()
-  const posPerLeg = (settings.deposit/2)*settings.leverage;
-  const totalNotional = settings.deposit*settings.leverage;
+  const posPerLeg = +$('rdBudget').value;
+  const totalNotional = posPerLeg*2;
   const feePerRoundTrip = 4*posPerLeg*(settings.fee/100);
   const filterA = el.selectA.value, filterB = el.selectB.value;
   const pairs = [];
   for(const [asset,s] of Object.entries(state.allAssetsScan)){
-    if(!s) continue;
+    if(!s||!validBudget()) continue;
     const absSpreadPct = Math.abs(s.spreadPct);
     if(absSpreadPct<settings.minSpread) continue;
     if(absSpreadPct>settings.maxSpread) continue;
@@ -2010,12 +2062,12 @@ el.arbList.onclick=e=>{
  const row=e.target.closest('[data-verified]')
  if(row){
   const o=rdData?.rows.find(x=>rdId(x)===row.dataset.verified)
-  if(o&&rdFresh(o)&&passes(o))rdOpen(o)
+  if(o&&rdFresh(o)&&passes(o)&&turnOK(o)&&ageOK(o))rdOpen(o)
   else renderArb()
   return
  }
  const b=e.target.closest('[data-plot]');if(!b)return
- $('obMode').value='usdt';$('obSize').value=String(settings.deposit*settings.leverage/2)
+ $('obMode').value='usdt';$('obSize').value=$('rdBudget').value
  fixed=true;$('automatic').checked=false;state.a=b.dataset.a;state.b=b.dataset.b;el.selectA.value=state.a;el.selectB.value=state.b;setAsset(b.dataset.plot)
  reveal('depth')
 }
@@ -2039,7 +2091,13 @@ function calcProfit(){
     longIntH=longEx===state.a?state.intervalA:state.intervalB;
     shortRate=shortEx===state.a?state.fundingA:state.fundingB;
     shortIntH=shortEx===state.a?state.intervalA:state.intervalB;
-    longPeriods=holdH/(longIntH||8); shortPeriods=holdH/(shortIntH||8);
+    const periods=(i,h)=>{
+      const x=market(state.asset,i)
+      if(!local||!PRIORITY.includes(i))return h?holdH/h:0
+      if(!future(x)||x.next>Date.now()+holdH*3600000)return 0
+      return h?1+Math.floor((Date.now()+holdH*3600000-x.next)/(h*3600000)):1
+    }
+    longPeriods=periods(longEx,longIntH);shortPeriods=periods(shortEx,shortIntH);
     if(Number.isFinite(longRate)) longContrib=-longRate*posPerLeg*longPeriods;
     if(Number.isFinite(shortRate)) shortContrib=+shortRate*posPerLeg*shortPeriods;
     fundingP=longContrib+shortContrib;
@@ -2053,6 +2111,7 @@ function calcProfit(){
     el.fbShortPeriods.textContent=shortPeriods.toFixed(2)+" × "+fmtInterval(shortIntH);
     const absF=Math.abs(fundingP), warnings=[];
     if(!Number.isFinite(longRate)||!Number.isFinite(shortRate)) warnings.push("Не удалось получить ставку фандинга для одной из ног.");
+    if(!longIntH||!shortIntH)warnings.push('Без известного периода учитывается только ближайшая известная выплата.')
     if(absF>D*0.3) warnings.push("⚠️ Фандинг превышает 30% депозита — проверьте ставки и интервалы.");
     if(warnings.length>0){el.fbWarning.textContent=warnings.join(" ");el.fbWarning.style.display="block";}
   }
@@ -2105,7 +2164,7 @@ function render(prices){
 /* ============================================================
    TICK
    ============================================================ */
-const links={},socketData={},subscribed={}, benchmark={}, pool=['binance','bitget','gate','bingx','bitunix','bybit','okx','mexc','kucoin','htx','weex','whitebit']
+const links={},socketData={},subscribed={}, benchmark={}, pool=[...[...EXTRA_MARKETS].filter(i=>i!=='kraken'&&i!=='bitrue'),'binance','bitget','gate','bingx','bitunix','bybit','okx','mexc','kucoin','htx','weex','whitebit']
 const grouped=()=>EX_IDS.filter(id=>enabledExchanges.has(id))
 let autoMissing=0,fixed=false,sessionKey='',lastPoint=0,dirty=true,lastRender=0,refreshFunding=0
 for(const id of EX_IDS)links[id]={since:0,next:0,samples:[],fail:0,n:0,ok:0,note:'Ожидание'}
@@ -2137,7 +2196,7 @@ const specs={
  okx:['wss://ws.okx.com:8443/ws/v5/public',a=>({op:'subscribe',args:[{channel:'tickers',instId:toOkx(a)}]}),(m,a)=>m.arg?.instId===toOkx(a)?[m.data?.[0]?.last,m.data?.[0]?.ts]:[]],
  bitget:['wss://ws.bitget.com/v2/ws/public',a=>({op:'subscribe',args:[{channel:'ticker',instType:'USDT-FUTURES',instId:a}]}),(m,a)=>m.arg?.instId===a?[m.data?.[0]?.lastPr,m.data?.[0]?.ts||m.ts]:[]],
  binance:['wss://fstream.binance.com/market/ws/',null,(m,a)=>m.s===a?[m.p,m.T]:[]]}
-const extraTicks=['kucoin','mexc','htx','whitebit','weex','phemex','bitunix','crypto','deribit','hyperliquid','dydx']
+const extraTicks=['blofin','bitfinex','xt','poloniex','bitrue','kucoin','mexc','htx','whitebit','weex','phemex','bitunix','crypto','deribit','hyperliquid','dydx']
 const tickVenues=[...Object.keys(specs),...extraTicks]
 function normalizedPrices(m){
  for(const base of ['FLOKI','PEPE','SHIB','BONK']){
@@ -2163,7 +2222,7 @@ function reliableStream(id,now){
  return coverage.slice(-12).every(s=>s.live.has(id))
 }
 function tileJobs(now){
- const list=grouped().filter(i=>!referenceVenue(i)||solMints[state.asset.slice(0,-4)]||links[i].running)
+ const list=grouped().filter(i=>!EXTRA_MARKETS.has(i)).filter(i=>!referenceVenue(i)||solMints[state.asset.slice(0,-4)]||links[i].running)
  if(!economic())return list
  const pending=list.filter(i=>links[i].running)
  const queue=[]
@@ -2441,8 +2500,14 @@ function display(){
   refreshFunding=now+30000
   for(const [id,suffix] of [[state.a,'A'],[state.b,'B']]){
    const token=sessionKey
-   if(ready.includes(id))loadFunding(id,asset).then(res=>{if(token===pairKey()){state['funding'+suffix]=res?.rate??null;state['interval'+suffix]=res?.intervalH||8;dirty=true}})
+   if(ready.includes(id)&&(!PRIORITY.includes(id)||!local))loadFunding(id,asset).then(res=>{if(token===pairKey()){state['funding'+suffix]=res?.rate??null;state['interval'+suffix]=res?.intervalH||8;dirty=true}})
   }
+ }
+ for(const [id,key] of [[state.a,'A'],[state.b,'B']]){
+  if(!local||!PRIORITY.includes(id))continue
+  const x=market(asset,id)
+  state['funding'+key]=future(x)?x.rate:null
+  state['interval'+key]=future(x)?x.hours:null
  }
  if(!prices[state.a]?.[asset])state.fundingA=null
  if(!prices[state.b]?.[asset])state.fundingB=null
@@ -2471,12 +2536,12 @@ function display(){
  if($('network').hidden)return
  $('quotes').textContent=ready.map(id=>EX_NAMES[id]+'  '+fmtPrice(prices[id][asset])).join('　 ·　 ')||'Нет свежих цен выбранного актива'
  if(!$('network').querySelector('details').open)return
- $('netrows').innerHTML=active.map(id=>{let x=links[id],ws=subscribed[id],w=activeQuote(id,asset,now);return '<tr><td>'+EX_NAMES[id]+'</td><td>'+(w?(w.relay?'WS²':'WS'):tilePrice(prices,id,asset)?(referenceVenue(id)?refLabel(asset)+'/USD':'REST'):'—')+'</td><td>'+fmtPrice(tilePrice(prices,id,asset))+'</td><td>'+(x.localError?'Нет сервера':(x.running?'Запрос · '+quoteAge(x.started,now)+' / ':'')+x.note.replace(/[<>]/g,'')+(x.data&&!x.data[asset]&&!x.data['ref:'+asset]?' · нет тикера':''))+'</td><td>'+(x.n?x.ok+'/'+x.n:'—')+'</td><td>'+(median(x.samples)||'—')+'</td><td>' +channelInfo(id).replace(/[<>]/g,'')+'</td><td>'+availability(id)+'</td></tr>'}).join('')
+ $('netrows').innerHTML=active.map(id=>{let x=links[id],ws=subscribed[id],w=activeQuote(id,asset,now);return '<tr><td>'+EX_NAMES[id]+'</td><td>'+(w?(w.relay?'WS²':'WS'):tilePrice(prices,id,asset)?(id==='kraken'?'USD':referenceVenue(id)?refLabel(asset)+'/USD':'REST'):'—')+'</td><td>'+fmtPrice(tilePrice(prices,id,asset))+'</td><td>'+(x.localError?'Нет сервера':(x.running?'Запрос · '+quoteAge(x.started,now)+' / ':'')+x.note.replace(/[<>]/g,'')+(x.data&&!x.data[asset]&&!x.data['ref:'+asset]?' · нет тикера':''))+'</td><td>'+(x.n?x.ok+'/'+x.n:'—')+'</td><td>'+(median(x.samples)||'—')+'</td><td>' +channelInfo(id).replace(/[<>]/g,'')+'</td><td>'+availability(id)+'</td></tr>'}).join('')
 }
 function tick(){
  try{
  sockets()
- if(local)batchPoll();else for(let id of grouped())if(Date.now()>=links[id].next)poll(id)
+ if(local)batchPoll();else for(let id of grouped())if(!EXTRA_MARKETS.has(id)&&Date.now()>=links[id].next)poll(id)
  display();dirty=false;lastRender=Date.now();el.err.textContent=''
  }catch(e){el.err.textContent=e.message}
 }
@@ -2653,7 +2718,7 @@ function arrange(){
  const c=cards[key],visible=!ui.hidden.includes(key)
  c.hidden=!visible
  c.querySelector('.sectionNo').textContent=String($('jump').childElementCount+1).padStart(2,'0')
- if(visible){let b=document.createElement('button');b.className='uiBtn';b.textContent=namesUI[key];b.onclick=()=>{collapsedCards.delete(key);applyCollapse();persistCollapse();c.scrollIntoView({block:'start'})};$('jump').append(b)}
+ if(visible){let b=document.createElement('button');b.className='uiBtn';b.textContent=namesUI[key];b.onclick=()=>reveal(key);$('jump').append(b)}
  const row=document.createElement('div');row.className='flexUI';row.innerHTML='<label><input type="checkbox" '+(visible?'checked':'')+'>'+namesUI[key]+'</label>'
  row.querySelector('input').onchange=e=>{if(!e.target.checked&&ui.hidden.length>=ui.order.length-1){e.target.checked=true;$('skinStatus').textContent='Оставь хотя бы один блок';return}ui.hidden=visible?[...ui.hidden,key]:ui.hidden.filter(x=>x!==key);arrange();styleUI()}
  for(let dir of [-1,1]){let b=document.createElement('button');b.className='uiBtn';b.textContent=dir===1?'↓':'↑';b.title=namesUI[key]+(dir===1?' ниже':' выше');b.disabled=!ui.order[i+dir];b.onclick=()=>{let j=i+dir;[ui.order[i],ui.order[j]]=[ui.order[j],ui.order[i]];arrange();styleUI()};row.append(b)}
@@ -2673,7 +2738,7 @@ $('catalog').textContent=ASSETS.length+' активов в списке · '+EX_
 arrange();styleUI(false)
 
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){obTick=0;obSync()}})
-const obWS=new Set(EX_IDS.filter(i=>!['jupiter','gmx','raydium'].includes(i)))
+const obWS=new Set(EX_IDS.filter(i=>!['jupiter','gmx','raydium','lbank','coinw','ourbit','digifinex','kraken'].includes(i)))
 function renderFeeds(d,ids){
  const box=$('feedBox'),list=$('feedList'),rows=d.feeds
  box.hidden=!rows
@@ -2824,7 +2889,7 @@ function obSync(force=false){
  if(obPaused)return obMessage('Пауза · новые снимки не запрашиваются')
  if(!local)return obMessage('Запусти ScannerPro через ярлык','error')
  if(off)return obMessage('Включи обе выбранные биржи в фильтрах','error')
- if(ws&&(state.a===state.b||ids.some(i=>!obWS.has(i))))return obMessage('Выбери две разные площадки со стаканами. Jupiter, GMX и Raydium доступны только в обзоре цен.','error')
+ if(ws&&(state.a===state.b||ids.some(i=>!obWS.has(i))))return obMessage('Выбери две разные площадки со стаканами. Доступные площадки перечислены в поиске VWAP.','error')
  $('obBackup').disabled=!ws||!ids.every(i=>obEx.has(i))
  if(!ws&&(state.a===state.b||ids.some(id=>!obEx.has(id))))return obMessage('Выбери две разные площадки из Binance, Bitget, OKX, Gate.io, BingX и Bybit.','error')
  if(!/^[A-Z0-9]{1,28}USDT$/.test(s)||params.some(v=>!/^\d{1,12}(\.\d{1,12})?$/.test(v))||!(+params[0]>0)||+params[1]>5||+params[2]>5)return obMessage('Укажи положительный объём и комиссии от 0 до 5%.','error')
@@ -2920,7 +2985,7 @@ try{savedRadar=JSON.parse(localStorage.getItem(rdStore)||'{}')||{}}catch{}
 const rdChosen=new Set((savedRadar.ids||grouped()).filter(i=>obWS.has(i)))
 const rdPins=new Set(savedRadar.pins||[])
 let rdPaused=!!savedRadar.paused,rdData=null,rdRequest=null,rdKey='',rdNext=0,rdLimit=10,rdSelected='',rdVisible=[],rdBusy=0
-for(const id of ['rdAssets','rdBudget','rdGoal','rdView','rdSort','liqBand','liqBuffer'])if(savedRadar[id]!=null)$(id).value=savedRadar[id]
+for(const id of ['minTurn','ageFrom','ageTo','rdAssets','rdBudget','rdGoal','rdView','rdSort','liqBand','liqBuffer'])if(savedRadar[id]!=null)$(id).value=savedRadar[id]
 const rdRate=i=>i===state.a?$('obA').value:i===state.b?$('obB').value:obFees.get(i)??'0.06'
 const rdId=o=>[o.s,o.a,o.b].join('/')
 const rdMoney=v=>Number(v).toLocaleString('ru-RU',{maximumFractionDigits:4,minimumFractionDigits:2})
@@ -2933,27 +2998,179 @@ function limitText(o){
  const c=capFor(o)
  return +o.fillPct<95?'Шаг лота · '+rdMoney(o.fillPct)+'% объёма':['Вход · продажа A','Вход · покупка B','Выход · покупка A','Выход · продажа B','Лимит ордера'][c.side]
 }
+const marketsBySymbol=new Map(),pendingMarkets=new Set()
+function market(s,i){return marketsBySymbol.get(s)?.[i]||{}}
+function recent(t){return t>0&&Date.now()-t>=-1000&&Date.now()-t<=75000}
+function volume(s,i){
+ const x=market(s,i)
+ return recent(x.qTs)&&x.quote==='USDT'&&Number.isFinite(x.turnover)?x.turnover:null
+}
+function volumeOK(s,a,b){
+ const min=+$('minTurn').value
+ return !min||[a,b].every(i=>volume(s,i)>=min)
+}
+function future(x){return recent(x.fTs)&&Number.isFinite(x.rate)&&x.next>Date.now()&&x.next<=Date.now()+86400000}
+function showFunding(on){
+ $('board').hidden=$('workControls').hidden=on;$('fundPanel').hidden=!on
+ $('fundTab').setAttribute('aria-pressed',String(on));$('spreadTab').setAttribute('aria-pressed',String(!on))
+ if(on){fundDraw();marketPoll()}
+}
+$('fundTab').onclick=()=>showFunding(true)
+$('spreadTab').onclick=()=>showFunding(false)
+$('fundMode').onchange=()=>fundDraw()
+const percentRate=n=>Number.isFinite(n)?(n>0?'+':'')+(100*n).toLocaleString('ru-RU',{maximumFractionDigits:6})+'%':'—'
+const timeOf=t=>new Date(t).toLocaleTimeString('ru-RU')
+function comparisons(data,mode){
+ const pairs=[]
+ for(let k=0;k<data.length;k++)for(let j=k+1;j<data.length;j++){
+  const a=data[k],b=data[j]
+  const rate=Math.abs(a.rate-b.rate)>1e-12,time=a.next!==b.next||!!(a.hours&&b.hours&&a.hours!==b.hours)
+  if(!(mode==='both'?rate&&time:mode==='rate'?rate:mode==='time'?time:rate||time))continue
+  const at=Math.min(a.next,b.next)
+  const diff=(a.next===at?a.rate:0)-(b.next===at?b.rate:0)
+  const [short,long]=diff>=0?[a,b]:[b,a]
+  pairs.push({short,long,at,diff:Math.abs(diff),why:rate&&time?'Оба':rate?'Ставка':'Время'})
+ }
+ return pairs.sort((a,b)=>b.diff-a.diff||a.at-b.at)
+}
+const compactVol=n=>n.toLocaleString('ru-RU',{notation:'compact',maximumFractionDigits:2})
+function fundDraw(){
+ if($('fundPanel').hidden)return
+ const s=state.asset,deal=+$('rdBudget').value
+ $('fundTitle').textContent='Фандинг · '+s
+ const rows=PRIORITY.map(id=>({...market(s,id),id}))
+ const ready=rows.filter(x=>x.quote==='USDT'&&future(x)&&volumeOK(s,x.id,x.id))
+ const pairs=validBudget()?comparisons(ready,$('fundMode').value):[]
+ $('fundInfo').textContent=!local?'Запусти локальный сервер ScannerPro':!validBudget()?'Задай положительный объём сделки':ready.length+' из 21 для сравнения · Связки ('+pairs.length+') · ближайшая выплата, USDT'
+ const body=$('fundPairs')
+ const html=pairs.map(({short:a,long:b,at,diff,why})=>'<tr><td><b style="color:var(--long)">'+EX_NAMES[b.id]+'</b> '+percentRate(b.rate)+'<small style="color:var(--short)">'+EX_NAMES[a.id]+' '+percentRate(a.rate)+'</small></td><td>'+why+'</td><td>'+timeOf(at)+'<small>'+(a.next===b.next?'Обе биржи':EX_NAMES[a.next===at?a.id:b.id])+'</small></td><td><b>'+percentRate(diff)+'</b><small>'+(validBudget()?rdMoney(diff*deal)+' USDT':'—')+'</small></td><td>'+(obWS.has(a.id)&&obWS.has(b.id)?'<button class="uiBtn" data-check="'+s+'/'+a.id+'/'+b.id+'">VWAP</button>':'Нет стакана')+'</td></tr>').join('')||'<tr><td colspan="5">Нет совпадений. Проверь ставки, сроки и оборот.</td></tr>'
+ if(body.lastHTML!==html){body.innerHTML=html;body.lastHTML=html}
+ $('fundRates').innerHTML=rows.map(x=>{
+  const ok=future(x),usd=x.id==='kraken',v=recent(x.qTs)?x.turnover:null
+  const note=usd?'USD · справочно':x.id==='bitrue'?(x.qError||'Только цена'):ok?(volumeOK(s,x.id,x.id)?x.id==='bitfinex'?'Оценка ставки':'':v==null?'Нет оборота':'Ниже порога'):x.fError||(recent(x.fTs)?'Нет срока':'Ожидание данных')
+  return '<tr><td><b>'+EX_NAMES[x.id]+'</b><small>'+note+'</small></td><td>'+percentRate(recent(x.fTs)?x.rate:null)+'</td><td>'+(recent(x.fTs)&&x.hours?x.hours+' ч':'—')+'</td><td>'+(ok?(x.estimatedTime?'≈ ':'')+timeOf(x.next)+'<small>через '+new Date(x.next-Date.now()).toISOString().slice(11,19)+'</small>':'—')+'</td><td>'+(v!=null?(x.approx?'≈ ':'')+compactVol(v)+' '+x.quote:'—')+'</td></tr>'
+ }).join('')
+}
+$('fundPairs').onclick=e=>{
+ const btn=e.target.closest('[data-check]');if(!btn)return
+ const [s,a,b]=btn.dataset.check.split('/')
+ if(s!==state.asset||![a,b].every(i=>future(market(s,i)))||!volumeOK(s,a,b))return fundDraw()
+ if(!validBudget())return toast('Проверь объём сделки')
+ pickPair(a,b);$('obSource').value='pair';$('obMode').value='usdt';$('obSize').value=$('rdBudget').value
+ obPaused=false;$('obPause').textContent='Пауза';reveal('depth');obSync()
+}
+async function requestMarkets(s,ids,mode){
+ if(!local||!ids.length||!/^[A-Z0-9]{1,28}USDT$/.test(s))return
+ const path='/markets/'+s+'/'+ids.join(',')+'/'+mode
+ if(pendingMarkets.has(path))return
+ pendingMarkets.add(path)
+ const ctrl=new AbortController(),timer=setTimeout(()=>ctrl.abort(),4500)
+ try{
+  const res=await fetch(path,{headers:{'X-Scanner':'1'},signal:ctrl.signal,cache:'no-store'})
+  const rows=await res.json()
+  if(!res.ok||rows.error)return
+  if(!marketsBySymbol.has(s)){
+   if(marketsBySymbol.size>=12)marketsBySymbol.delete(marketsBySymbol.keys().next().value)
+   marketsBySymbol.set(s,{})
+  }
+  const store=marketsBySymbol.get(s)
+  for(const id of ids){
+   const x=rows[id];if(!x)continue
+   const old=store[id]||{}
+   if(x.qTs!=null&&x.qTs>=(old.qTs||0)){
+    Object.assign(old,{qTs:x.qTs,qError:x.qError,turnover:x.turnover,approx:x.approx,quote:x.quote})
+    if(EXTRA_MARKETS.has(id)&&s===state.asset&&enabledExchanges.has(id)){
+     const l=links[id]
+     if(x.qTs!==l.since||l.symbol!==s){
+      l.symbol=s;l.since=x.qTs;l.n++;l.data=null
+      if(x.price>0){l.data={[id==='kraken'?'ref:'+s:s]:x.price};l.ok++}
+     }
+     l.note=x.qError||'REST · '+x.quote;dirty=true
+    }
+   }
+   if(x.fTs!=null&&x.fTs>=(old.fTs||0)){
+    Object.assign(old,{fTs:x.fTs,estimatedTime:x.estimatedTime,rate:x.rate,next:x.next,hours:x.hours,quote:x.quote,fError:x.fError})
+   }
+   store[id]=old
+  }
+  if(s===state.asset){fundDraw();dirty=true}
+ }catch{}finally{clearTimeout(timer);pendingMarkets.delete(path)}
+}
+function marketPoll(){
+ if(document.hidden||!local)return
+ const s=state.asset
+ requestMarkets(s,grouped().filter(i=>EXTRA_MARKETS.has(i)),'tiles')
+ if(!$('fundPanel').hidden)requestMarkets(s,PRIORITY,'full')
+ else requestMarkets(s,[...new Set([state.a,state.b])].filter(i=>PRIORITY.includes(i)&&enabledExchanges.has(i)),'rate')
+ if(+$('minTurn').value>0&&!rdPaused){
+  const syms=($('rdAssets').value.trim().toUpperCase()||s).split(/[\s,;]+/).filter(Boolean)
+  for(let sym of syms.slice(0,3)){
+   if(!sym.endsWith('USDT'))sym+='USDT'
+   if(sym!==s||$('fundPanel').hidden)requestMarkets(sym,[...rdChosen].filter(i=>PRIORITY.includes(i)),'volume')
+  }
+ }
+}
+const lifetimes=new Map()
+function trackSignals(){
+ const now=rdData?.time,seen=new Set()
+ for(const o of rdData?.rows||[]){
+  const k=rdId(o)
+  o.age=null
+  if(document.hidden||!rdFresh(o)||!passes(o)||+o.net<=0||+o.net<settings.minNetProfit||+o.entry<settings.minSpread||+o.entry>settings.maxSpread||
+     (settings.onlyAB&&![o.a,o.b].every(i=>i===state.a||i===state.b))||!turnOK(o))continue
+  const last=lifetimes.get(k)
+  const start=last&&now>=last.at&&now-last.at<=5000?last.start:now
+  lifetimes.set(k,{at:now,start});seen.add(k)
+  o.age=Math.floor((now-start)/1000)
+ }
+ for(const k of lifetimes.keys())if(!seen.has(k))lifetimes.delete(k)
+}
+function turnOK(o){return !+$('minTurn').value||o.unit==='USDT'&&volumeOK(o.s,o.a,o.b)}
+function ageOK(o){
+ const from=+$('ageFrom').value,to=+$('ageTo').value
+ return o.age!=null&&o.age>=from&&(!to||o.age<=to)
+}
+function ageText(o){
+ if(o.age==null)return ''
+ return ' · '+(o.age<60?o.age+' с':Math.floor(o.age/60)+' мин '+o.age%60+' с')
+}
+function volumeText(o){
+ const a=volume(o.s,o.a),b=volume(o.s,o.b)
+ return a==null||b==null||o.unit!=='USDT'?'':' · 24 ч мин. '+(market(o.s,o.a).approx||market(o.s,o.b).approx?'≈':'')+compactVol(Math.min(a,b))
+}
+function limitsChanged(){
+ const extra=['minTurn','ageFrom','ageTo'].some(i=>+$(i).value>0)
+ $('arbRaw').disabled=extra
+ if(extra)$('arbRaw').checked=false
+ $('limitNote').textContent=+$('ageTo').value&&+$('ageFrom').value>+$('ageTo').value?'Минимум времени больше максимума. Исправь диапазон.':'Объём на одну сторону VWAP. Оборот проверяется на обеих биржах, включая оценки ≈. Без данных связка исключается при включённом пороге. Возраст — непрерывное прохождение фильтров VWAP. 0 отключает границу.'+(extra?' Предварительные оценки отключены.':'')
+ $('fundTurn').value=$('minTurn').value
+}
+function syncDeal(){
+ $('dealSize').value=$('fundSize').value=$('rdBudget').value
+ $('obMode').value='usdt';$('obSize').value=$('rdBudget').value
+}
 function verifiedPairs(){
- const list=(rdData?.rows||[]).filter(o=>rdFresh(o)&&passes(o)&&+o.net>0&&+o.net>=settings.minNetProfit&&+o.entry>=settings.minSpread&&+o.entry<=settings.maxSpread&&(!settings.onlyAB||[o.a,o.b].every(i=>i===state.a||i===state.b)))
+ trackSignals()
+ const list=(rdData?.rows||[]).filter(ageOK)
  const sort=settings.sortBy
  list.sort((a,b)=>sort==='asset'?a.s.localeCompare(b.s):sort==='spread'?b.entry-a.entry:b.net-a.net)
  const top=list.slice(0,20)
  const label='По стаканам · '+$('rdBudget').value+' на B · цель '+$('rdGoal').value+'% · без фандинга · до 3 тикеров из поиска VWAP'
- const fp=JSON.stringify([label,list.length,top.map(o=>[rdId(o),o.entry,o.net,capFor(o).cost])])
+ const fp=JSON.stringify([label,list.length,top.map(o=>[rdId(o),o.entry,o.net,o.age,volumeText(o),capFor(o).cost])])
  if(lastArb===fp)return
  lastArb=fp
  el.arbCount.textContent=label
  el.arbCountBadge.textContent=list.length
- el.arbList.innerHTML=top.map(o=>`<div tabindex="0" role="button" class="arb-item" data-verified="${rdId(o)}"><span class="arb-badge">${o.s.slice(0,-4)} · VWAP</span><div class="arb-leg"><span class="lbl">Лонг</span><span class="val long">${EX_NAMES[o.b]}</span></div><span class="arb-arrow">→</span><div class="arb-leg"><span class="lbl">Шорт</span><span class="val short">${EX_NAMES[o.a]}</span></div><div class="arb-profit"><div class="main">${obPct(o.entry)}</div><div class="small">Глубина до ${rdMoney(capFor(o).cost)} ${o.unit}</div><div class="net pos">При цели ${rdMoney(o.net)} ${o.unit}</div></div></div>`).join('')||'<div class="arb-empty">Нет подтверждённых связок. Проверь стаканы, фильтры и настройки поиска VWAP.</div>'
+ el.arbList.innerHTML=top.map(o=>`<div tabindex="0" role="button" class="arb-item" data-verified="${rdId(o)}"><span class="arb-badge">${o.s.slice(0,-4)} · VWAP${ageText(o)}</span><div class="arb-leg"><span class="lbl">Лонг</span><span class="val long">${EX_NAMES[o.b]}</span></div><span class="arb-arrow">→</span><div class="arb-leg"><span class="lbl">Шорт</span><span class="val short">${EX_NAMES[o.a]}</span></div><div class="arb-profit"><div class="main">${obPct(o.entry)}</div><div class="small">Глубина до ${rdMoney(capFor(o).cost)} ${o.unit}${volumeText(o)}</div><div class="net pos">При цели ${rdMoney(o.net)} ${o.unit}</div></div></div>`).join('')||'<div class="arb-empty">Нет подтверждённых связок. Проверь стаканы, фильтры и настройки поиска VWAP.</div>'
 }
 function rdSave(){
  const d={liqOnly:$('liqOnly').checked,ids:[...rdChosen],pins:[...rdPins],fees:Object.fromEntries([...obWS].map(i=>[i,rdRate(i)])),paused:rdPaused}
- for(const id of ['rdAssets','rdBudget','rdGoal','rdView','rdSort','liqBand','liqBuffer'])d[id]=$(id).value
+ for(const id of ['minTurn','ageFrom','ageTo','rdAssets','rdBudget','rdGoal','rdView','rdSort','liqBand','liqBuffer'])d[id]=$(id).value
  try{localStorage.setItem(rdStore,JSON.stringify(d))}catch{}
 }
 function rdApply(){
  $('rdToggle').textContent=rdPaused?'Продолжить':'Пауза'
- $('rdCount').textContent='· '+rdChosen.size+' из 17'
+ $('rdCount').textContent='· '+rdChosen.size+' из 22'
  for(const i of obWS){
   $('enable_'+i).checked=rdChosen.has(i)
   if(document.activeElement!==$('fee_'+i))$('fee_'+i).value=rdRate(i)
@@ -2979,6 +3196,7 @@ function rdChange(){
 for(const id of ['rdAssets','rdGoal','rdBudget'])$(id).oninput=rdChange
 for(const id of ['rdSort','rdView','liqOnly','liqBand','liqBuffer'])$(id).onchange=()=>{if(obLast&&validBook(obLast))obPaint(obLast);rdLimit=10;rdKeep=false;rdSave();rdDraw()}
 $('rdFilters').onclick=()=>{rdChosen.clear();for(const id of grouped())if(obWS.has(id))rdChosen.add(id);rdChange()}
+$('rdMain').onclick=()=>{rdChosen.clear();for(const i of PRIORITY)if(obWS.has(i))rdChosen.add(i);rdChange()}
 $('rdAll').onclick=()=>{for(const id of obWS)rdChosen.add(id);rdChange()}
 $('rdClear').onclick=()=>{rdChosen.clear();rdChange()}
 $('rdToggle').onclick=()=>{rdPaused=!rdPaused;rdChange()}
@@ -3005,7 +3223,8 @@ function rdDraw(){
  rdDetail()
  if(!d)return
  if(!$('arbRaw').checked)verifiedPairs()
- const fresh=d.rows.filter(rdFresh),eligible=fresh.filter(passes)
+ const timed=+$('ageFrom').value||+$('ageTo').value
+ const fresh=d.rows.filter(o=>rdFresh(o)&&turnOK(o)&&(!timed||ageOK(o))),eligible=fresh.filter(passes)
  const rows=$('liqOnly').checked?eligible:fresh,kind=$('rdView').value,sort=$('rdSort').value
  const pinned=o=>rdPins.has(rdId(o))
  const results=rows.filter(o=>kind==='all'||(kind==='plus'?+o.net>0:pinned(o)))
@@ -3023,7 +3242,7 @@ function rdDraw(){
  $('rdDiag').textContent=Object.entries(d.excluded).map(([m,n])=>m+' — '+n).join('   ·   ')+'\n'+d.feeds.map(x=>x.s.slice(0,-4)+' / '+EX_NAMES[x.id]+' — '+x.status).join('\n')
  $('rdMore').hidden=results.length<=rdLimit
  $('rdEmpty').hidden=results.length>0
- $('rdEmpty').textContent=rows.length?'Нет направлений по фильтру.':fresh.length?'Объёма в заданном диапазоне недостаточно или мешает шаг лота. Сними фильтр для подробностей.':live<2?'Ожидаю свежие стаканы двух бирж.':'Нет подходящих объёмов или пар. Проверь диагностику ниже.'
+ $('rdEmpty').textContent=!fresh.length&&d.rows.length&&(timed||+$('minTurn').value)?'Нет связок по обороту и сроку. Проверь данные 24 ч и границы времени.':rows.length?'Нет направлений по фильтру.':fresh.length?'Объёма в заданном диапазоне недостаточно или мешает шаг лота. Сними фильтр для подробностей.':live<2?'Ожидаю свежие стаканы двух бирж.':'Нет подходящих объёмов или пар. Проверь диагностику ниже.'
  const body=$('rdBody'),seen=new Set()
  const nodes=new Map(Array.from(body.children).map(n=>[n.dataset.pair,n]))
  results.slice(0,rdLimit).forEach((o,j)=>{
@@ -3039,7 +3258,7 @@ function rdDraw(){
   const cells=tr.cells,btn=tr.querySelector('button')
   btn.textContent=pinned(o)?'★':'☆';btn.setAttribute('aria-pressed',pinned(o))
   tr.querySelector('strong').textContent=o.s.slice(0,-4)+' / '+o.unit
-  tr.querySelector('small').textContent=obFmt(o.qty)+' '+o.s.slice(0,-4)
+  tr.querySelector('small').textContent=obFmt(o.qty)+' '+o.s.slice(0,-4)+ageText(o)+volumeText(o)
   cells[1].innerHTML=EX_NAMES[o.a]+' <span style="color:var(--muted)"> / </span> '+EX_NAMES[o.b]+'<small>'+quoteAge(o.ts,Date.now())+(o.local?' *':'')+'</small>'
   cells[2].textContent=obPct(o.entry);cells[3].textContent=obPct(o.close)
   cells[4].textContent=rdMoney(o.fees);cells[5].textContent=rdMoney(o.slip)
@@ -3052,7 +3271,7 @@ function rdDraw(){
  for(const [k,n] of nodes)if(!seen.has(k))n.remove()
 }
 function rdReset(msg){
- rdData=null;rdVisible=[];if(!$('arbRaw').checked)verifiedPairs();$('rdBody').replaceChildren();$('rdState').textContent=msg;$('rdEmpty').hidden=true
+ lifetimes.clear();rdData=null;rdVisible=[];if(!$('arbRaw').checked)verifiedPairs();$('rdBody').replaceChildren();$('rdState').textContent=msg;$('rdEmpty').hidden=true
  $('rdTime').textContent='';$('rdMore').hidden=true;$('rdDiag').textContent='';$('rdPick').hidden=true
 }
 function rdPoll(){
@@ -3068,7 +3287,7 @@ function rdPoll(){
  }
  if(idle)return
  if(!syms.length||syms.length>3||syms.some(s=>!/^[A-Z0-9]{1,28}USDT$/.test(s)))return rdReset('Введи до 3 тикеров через пробел')
- if(ids.length<2||syms.length*ids.length>18)return rdReset('Выбери от 2 до '+Math.floor(18/syms.length)+' бирж для этого списка')
+ if(ids.length<2||syms.length*ids.length>22)return rdReset('Выбери от 2 до '+Math.floor(22/syms.length)+' бирж для этого списка')
  if(!(budget>0)||goal===''||Math.abs(+goal)>20||ids.some(i=>rdRate(i)===''||+rdRate(i)<0||+rdRate(i)>5))return rdReset('Проверь бюджет, комиссии и цель от −20 до +20%')
  if(rdData&&Date.now()-rdData.time>5000)rdReset('Связь прервана · жду обновления')
  else if(rdData?.rows.some(o=>!rdFresh(o)))rdDraw()
@@ -3082,8 +3301,8 @@ function rdPoll(){
  }).catch(()=>{if(req===rdRequest)rdReset('Сервер недоступен · повторяю подключение')}).finally(()=>{clearTimeout(timer);if(req===rdRequest){rdRequest=null;rdNext=Date.now()+500}})
 }
 $('rdCSV').onclick=()=>{
- const lines=['asset;quote;short;long;utc;quantity;notional;entry_pct;exit_pct;goal_pct;fees;slippage;scenario_pnl;scenario_pct;depth_qty;positive_qty;immediate_pnl;band_bps;reserve_pct;liquid_cost;passes_liquidity']
- for(const o of rdVisible.filter(rdFresh))lines.push([o.s.slice(0,-4),o.unit,o.a,o.b,new Date(o.ts).toISOString(),o.qty,o.notional,o.entry,o.close,$('rdGoal').value,o.fees,o.slip,o.net,o.pct,o.cap,o.profitable,o.instant,$('liqBand').value,[100,150,200][+$('liqBuffer').value],capFor(o).cost,Number(passes(o))].join(';'))
+ const lines=['asset;quote;short;long;utc;quantity;notional;entry_pct;exit_pct;goal_pct;fees;slippage;scenario_pnl;scenario_pct;depth_qty;positive_qty;immediate_pnl;band_bps;reserve_pct;liquid_cost;passes_liquidity;signal_seconds;short_volume_24h;long_volume_24h']
+ for(const o of rdVisible.filter(rdFresh))lines.push([o.s.slice(0,-4),o.unit,o.a,o.b,new Date(o.ts).toISOString(),o.qty,o.notional,o.entry,o.close,$('rdGoal').value,o.fees,o.slip,o.net,o.pct,o.cap,o.profitable,o.instant,$('liqBand').value,[100,150,200][+$('liqBuffer').value],capFor(o).cost,Number(passes(o)),o.age,volume(o.s,o.a),volume(o.s,o.b)].join(';'))
  if(lines.length===1)return toast('Нет свежих строк для выгрузки')
  const a=document.createElement('a');a.download='ScannerPro-VWAP.csv';a.href=URL.createObjectURL(new Blob(['\uFEFF'+lines.join('\r\n')],{type:'text/csv;charset=utf-8'}));a.click();setTimeout(()=>URL.revokeObjectURL(a.href),3000)
 }
@@ -3102,7 +3321,7 @@ function picker(mode){
  select.replaceChildren()
  for(const label of asset?['Все категории',...Object.keys(ASSET_CATEGORIES)]:['Все площадки','CEX','DEX','Включённые'])select.add(new Option(label,label))
  $('pickApply').hidden=!multi
- $('pickAll').hidden=$('pickNone').hidden=!multi
+ $('pickMain').hidden=$('pickAll').hidden=$('pickNone').hidden=!multi
  function draw(){
   const q=clean(input.value),group=select.value
   let matches=asset?(ASSET_CATEGORIES[group]||ASSETS).filter(s=>s.includes(q)):EX_IDS.filter(i=>(multi||!referenceVenue(i))&&(!select.selectedIndex||(group==='Включённые'?draft.has(i):EXCHANGES[i].type.toUpperCase()===group))&&clean(EX_NAMES[i]+i).includes(q))
@@ -3133,6 +3352,7 @@ function picker(mode){
  input.oninput=select.onchange=()=>{draw();list.scrollTop=0}
  input.onkeydown=e=>{if(e.key==='Enter'||e.key==='ArrowDown'){e.preventDefault();if(e.key==='Enter')list.querySelector('button')?.click();else list.querySelector('button')?.focus()}}
  list.onkeydown=e=>{if(['ArrowDown','ArrowUp'].includes(e.key)){e.preventDefault();(e.key==='ArrowDown'?e.target.nextElementSibling:e.target.previousElementSibling||input)?.focus()}}
+ $('pickMain').onclick=()=>{draft.clear();PRIORITY.forEach(i=>draft.add(i));draw()}
  $('pickAll').onclick=()=>{EX_IDS.forEach(i=>draft.add(i));draw()}
  $('pickNone').onclick=()=>{draft.clear();draw()}
  $('pickApply').onclick=()=>{
@@ -3266,6 +3486,20 @@ setInterval(sweepPoll,400)
 setInterval(()=>{if(!document.hidden)sweepDraw();if(sweepDirty)rememberSweep()},10000)
 window.addEventListener('pagehide',rememberSweep)
 
+for(const i of ['dealSize','fundSize'])$(i).oninput=()=>{
+ $('rdBudget').value=$(i).value;$('rdBudget').dispatchEvent(new Event('input'))
+}
+$('rdBudget').addEventListener('input',()=>{syncDeal();obSync();fundDraw();renderArb()})
+$('fundTurn').oninput=()=>{$('minTurn').value=$('fundTurn').value;$('minTurn').dispatchEvent(new Event('input'))}
+for(const i of ['minTurn','ageFrom','ageTo'])$(i).oninput=()=>{
+ const el=$(i)
+ if(el.value!==''&&(+el.value<0||i!=='minTurn'&&(+el.value>3600||!Number.isInteger(+el.value))))el.value=String(Math.min(3600,Math.max(0,Math.floor(+el.value))))
+ if(i==='minTurn')lifetimes.clear()
+ limitsChanged();rdSave();rdDraw();renderArb();fundDraw()
+}
+for(const i of ['liqBand','liqBuffer','setMinSpread','setMaxSpread','setMinProfit','setOnlyAB'])$(i).addEventListener('input',()=>{lifetimes.clear();rdDraw()})
+document.addEventListener('visibilitychange',()=>{if(document.hidden)lifetimes.clear();else marketPoll()})
+syncDeal();limitsChanged();marketPoll();setInterval(marketPoll,2000);setInterval(()=>{if(!document.hidden)fundDraw()},1000)
 rdApply();setInterval(rdPoll,250)
 
 log("Started | assets:",ASSETS.length,"| venues:",EX_IDS.length,"| watch:",watchSlots.filter(Boolean).length);

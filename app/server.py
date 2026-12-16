@@ -122,6 +122,206 @@ class TilePool:
         return body if raw is None else body[:-1]+b',"data":'+raw+b'}'
 tiles=TilePool()
 
+# Fixed public derivatives endpoints. Share bulk responses across instruments and tabs.
+import math,asyncio
+from concurrent.futures import ThreadPoolExecutor
+PRIORITY='binance bybit okx gate htx kucoin lbank bitunix blofin ourbit kraken bitrue mexc bitget bingx coinw bitfinex digifinex xt phemex poloniex'.split()
+URLS={'binance': 'https://fapi.binance.com/fapi/v1/premiumIndex?symbol=BTCUSDT',
+ 'binanceq': 'https://fapi.binance.com/fapi/v1/ticker/24hr?symbol=BTCUSDT',
+ 'bingx': 'https://open-api.bingx.com/openApi/swap/v2/quote/premiumIndex?symbol=BTC-USDT',
+ 'bingxq': 'https://open-api.bingx.com/openApi/swap/v2/quote/ticker?symbol=BTC-USDT',
+ 'bitfinex': 'https://api-pub.bitfinex.com/v2/status/deriv?keys=ALL',
+ 'bitfinexq': 'https://api-pub.bitfinex.com/v2/tickers?symbols=ALL',
+ 'bitget': 'https://api.bitget.com/api/v2/mix/market/current-fund-rate?symbol=BTCUSDT&productType=USDT-FUTURES',
+ 'bitgetq': 'https://api.bitget.com/api/v2/mix/market/ticker?symbol=BTCUSDT&productType=USDT-FUTURES',
+ 'bitrue': 'https://fapi.bitrue.com/fapi/v1/ticker?contractName=E-BTC-USDT',
+ 'bitunix': 'https://fapi.bitunix.com/api/v1/futures/market/funding_rate?symbol=BTCUSDT',
+ 'bitunixq': 'https://fapi.bitunix.com/api/v1/futures/market/tickers',
+ 'blofin': 'https://openapi.blofin.com/api/v1/market/funding-rate?instId=BTC-USDT',
+ 'blofinq': 'https://openapi.blofin.com/api/v1/market/tickers',
+ 'bybit': 'https://api.bybit.com/v5/market/tickers?category=linear&symbol=BTCUSDT',
+ 'coinw': 'https://api.coinw.com/v1/perpumPublic/tickers',
+ 'coinwf': 'coinw:BTC',
+ 'digifinex': 'https://openapi.digifinex.com/swap/v2/public/tickers',
+ 'digifinexf': 'https://openapi.digifinex.com/swap/v2/public/funding_rate?instrument_id=BTCUSDTPERP',
+ 'gate': 'https://api.gateio.ws/api/v4/futures/usdt/contracts/BTC_USDT',
+ 'gateq': 'https://api.gateio.ws/api/v4/futures/usdt/tickers?contract=BTC_USDT',
+ 'htx': 'https://api.hbdm.com/linear-swap-api/v1/swap_funding_rate?contract_code=BTC-USDT',
+ 'htxq': 'https://api.hbdm.com/linear-swap-ex/market/detail/merged?contract_code=BTC-USDT',
+ 'kraken': 'https://futures.kraken.com/derivatives/api/v3/tickers',
+ 'kucoin': 'https://api-futures.kucoin.com/api/v1/contracts/active',
+ 'lbank': 'https://lbkperp.lbank.com/cfd/openApi/v1/pub/marketData?productGroup=SwapU',
+ 'mexc': 'https://contract.mexc.com/api/v1/contract/funding_rate/BTC_USDT',
+ 'mexcq': 'https://contract.mexc.com/api/v1/contract/ticker',
+ 'okx': 'https://www.okx.com/api/v5/public/funding-rate?instId=BTC-USDT-SWAP',
+ 'okxq': 'https://www.okx.com/api/v5/market/ticker?instId=BTC-USDT-SWAP',
+ 'ourbit': 'https://contract.ourbit.com/api/v1/contract/funding_rate/BTC_USDT',
+ 'ourbitq': 'https://contract.ourbit.com/api/v1/contract/ticker',
+ 'phemex': 'https://api.phemex.com/md/v2/ticker/24hr/all',
+ 'poloniex': 'https://api.poloniex.com/v3/market/tickers',
+ 'poloniexf': 'https://api.poloniex.com/v3/market/fundingRate?symbol=BTC_USDT_PERP',
+ 'xt': 'https://fapi.xt.com/future/market/v1/public/q/funding-rate?symbol=btc_usdt',
+ 'xtq': 'https://fapi.xt.com/future/market/v1/public/q/tickers'}
+def number(x):
+    try:
+        n=float(x)
+        if math.isfinite(n):return n
+    except (ValueError,TypeError,OverflowError):pass
+
+def instrument(i,s,j):
+    b=s[:-4]
+    underscore=b+'_USDT'
+    dash=b+'-USDT'
+    xbt='XBT' if b=='BTC' else b
+    key={'kucoin':xbt+'USDTM','okx':dash+'-SWAP','htx':dash,'blofin':dash,'bingx':dash,
+         'mexc':underscore,'ourbit':underscore,'gate':underscore,'xt':underscore.lower(),
+         'kraken':'PF_'+xbt+'USD','bitfinex':'t'+b+'F0:USTF0','bitrue':'E-'+b+'-USDT',
+         'digifinex':s+'PERP','poloniex':underscore+'_PERP'}.get(i,s)
+    if i=='bitfinex':return next(x for x in j if x[0]==key)
+    if i=='bybit':rows=j['result']['list']
+    elif i=='phemex':rows=j.get('result') or j.get('data')
+    elif i=='kraken':rows=j['tickers']
+    elif i=='xt':rows=j['result']
+    elif i=='htx' and 'tick' in j:
+        if j.get('ch')!='market.'+dash+'.detail.merged':raise ValueError()
+        return j['tick']
+    else:rows=j.get('data',j) if isinstance(j,dict) else j
+    field={'okx':'instId','blofin':'instId','gate':'contract','htx':'contract_code','coinw':'name',
+           'digifinex':'instrument_id','poloniex':'s','bitrue':'contractName'}.get(i,'symbol')
+    if i=='xt' and isinstance(rows,list):field='s'
+    if isinstance(rows,list):return next(x for x in rows if x.get(field)==key)
+    if not isinstance(rows,dict) or rows.get(field,key)!=key:raise ValueError()
+    return rows
+
+# Turnover in quote currency. A tilde denotes base units requiring conversion.
+VOLUME={
+ 'binance':('lastPrice','quoteVolume'),'bybit':('lastPrice','turnover24h'),'okx':('last','~volCcy24h'),
+ 'gate':('last','volume_24h_quote'),'htx':('close','trade_turnover'),'kucoin':('lastTradePrice','turnoverOf24h'),
+ 'lbank':('lastPrice','turnover'),'bitunix':('lastPrice','quoteVol'),'blofin':('last','~volCurrency24h'),
+ 'ourbit':('lastPrice','amount24'),'kraken':('last','volumeQuote'),'bitrue':('last','quoteVolume'),
+ 'mexc':('lastPrice','amount24'),'bitget':('lastPr','quoteVolume'),'bingx':('lastPrice','quoteVolume'),
+ 'coinw':('last_price','~total_volume'),'digifinex':('last','turnover_24h'),'xt':('c','v'),
+ 'phemex':('lastRp','turnoverRv'),'poloniex':('c','amt')}
+def ticker(i,x):
+    if i=='bitfinex':p,v,approx=number(x[7]),number(x[8]),True
+    else:
+        a,b=VOLUME[i]
+        p,v,approx=number(x.get(a,x.get('closeRp') if i=='phemex' else None)),number(x.get(b.lstrip('~'))),b.startswith('~')
+    if not p or p<0:p=None
+    if approx:v=number(v*p) if p and v is not None else None
+    if v is not None and v<0:v=None
+    return dict(price=p,turnover=v,approx=approx)
+
+FUND={
+ 'binance':('lastFundingRate','nextFundingTime',''),'bybit':('fundingRate','nextFundingTime','fundingIntervalHour'),
+ 'okx':('fundingRate','fundingTime',''),'gate':('funding_rate','funding_next_apply','funding_interval'),
+ 'htx':('funding_rate','funding_time',''),'kucoin':('fundingFeeRate','nextFundingRateDateTime','fundingRateGranularity'),
+ 'lbank':('fundingRate','nextFeeTime','positionFeeTime'),'bitunix':('fundingRate','nextFundingTime','fundingInterval'),
+ 'blofin':('fundingRate','fundingTime','fundingInterval'),'ourbit':('fundingRate','nextSettleTime','collectCycle'),
+ 'kraken':('relativeFundingRate','',''),'mexc':('fundingRate','nextSettleTime','collectCycle'),
+ 'bitget':('fundingRate','nextUpdate','fundingRateInterval'),'bingx':('lastFundingRate','nextFundingTime','fundingIntervalHours'),
+ 'coinw':('r','nt',''),'digifinex':('next_funding_rate','next_funding_time',''),
+ 'xt':('fundingRate','nextCollectionTime','collectionInternal'),'phemex':('fundingRateRr','nextFundingTime',''),
+ 'poloniex':('nFR','nFT','')}
+def funding(i,x):
+    if i=='bitfinex':r,t,h=number(x[9]),number(x[8]),None
+    else:
+        a,b,c=FUND[i]
+        r,t,h=map(lambda k:number(x.get(k)),(a,b,c))
+        if i=='bitunix' and r is not None:r/=100
+        if i=='kraken':h=1
+        if i=='blofin' and x.get('fundingIntervalUnit','hour')!='hour':h=None
+        if h:h/=dict(gate=3600,lbank=3600,kucoin=3600000).get(i,1)
+        if t and t<1e11:t*=1000
+        if i in ('okx','htx','digifinex','poloniex') and t:
+            other=number(x.get(dict(okx='nextFundingTime',htx='next_funding_time',digifinex='funding_time',poloniex='fT')[i]))
+            if other:h=abs(other-t)/3600000
+    return dict(rate=r if r is not None and abs(r)<1 else None,next=t if t and t<1e14 else None,
+                hours=h if h and 0<h<=24 else None)
+
+async def coinw_rate(base):
+    import aiohttp
+    async with aiohttp.ClientSession(trust_env=True) as session:
+        async with session.ws_connect('wss://ws.futurescw.com/perpum') as ws:
+            await ws.send_json(dict(event='sub',params=dict(biz='futures',pairCode=base,type='funding_rate')))
+            for _ in range(6):
+                msg=await ws.receive_json()
+                if str(msg.get('pairCode','')).upper()==base and isinstance(msg.get('data'),dict) and 'r' in msg['data']:
+                    return msg['data']
+    raise ValueError()
+
+class MarketCache:
+    def __init__(self):
+        self.lock=threading.Lock()
+        self.pool=ThreadPoolExecutor(8,thread_name_prefix='markets')
+        self.pending=set()
+        self.cache={}
+    def fetch(self,url):
+        ts=live.now()
+        data=None
+        error=''
+        try:
+            if url.startswith('coinw:'):
+                async def run():return await asyncio.wait_for(coinw_rate(url[6:]),8)
+                data=asyncio.run(run())
+            else:
+                request=req.Request(url,headers={'Accept':'application/json','Accept-Encoding':'gzip','User-Agent':'ScannerPro/1.3'})
+                with req.build_opener(Fixed).open(request,timeout=8) as response:
+                    raw=read_json_body(response)
+                    if len(raw)>12*1024*1024:raise ValueError()
+                    if response.headers.get('Date'):
+                        ts=min(ts,int(parsedate_to_datetime(response.headers['Date']).timestamp()*1000))
+                    data=json.loads(raw,parse_constant=reject_constant)
+        except HTTPError as e:error='HTTP '+str(e.code)
+        except Exception as e:error=type(e).__name__
+        with self.lock:
+            self.pending.discard(url)
+            if len(self.cache)>=160 and url not in self.cache:self.cache.pop(next(iter(self.cache)))
+            retry=120000 if error in ('HTTP 429','HTTP 403','HTTP 451') else 15000
+            self.cache[url]=(data,ts,error,live.now()+retry if error else live.now()+4000)
+    def get(self,url,ttl):
+        with self.lock:
+            data,ts,err,retry=self.cache.get(url,(None,0,'',0))
+            age=live.now()-ts
+            if age>=ttl and live.now()>=retry and url not in self.pending and len(self.pending)<84:
+                self.pending.add(url)
+                self.pool.submit(self.fetch,url)
+            if age>90000:data=None
+            return data,ts,err or ('Запрос…' if data is None else '')
+    def read(self,path):
+        _,_,symbol,venues,mode=path.split('/')
+        ids=venues.split(',')
+        if not re.fullmatch('[A-Z0-9]{1,28}USDT',symbol) or not 1<=len(ids)<=21 or not set(ids)<=set(PRIORITY) or mode not in ('tiles','full','volume','rate'):raise ValueError('Проверь параметры')
+        out={}
+        for i in ids:
+            row=out[i]=dict(quote='USD' if i=='kraken' else 'USDT')
+            for kind in ('q','f'):
+                if kind=='f' and (mode in ('tiles','volume') or i=='bitrue'):continue
+                if kind=='q' and mode=='rate':continue
+                template=URLS.get(i+kind,URLS.get(i))
+                url=template.replace('BTC',symbol[:-4]).replace('btc',symbol[:-4].lower())
+                data,ts,err=self.get(url,6000 if mode=='tiles' else 30000)
+                row[kind+'Ts']=ts
+                if data is not None:
+                    try:
+                        x=instrument(i,symbol,data)
+                        parsed=(ticker if kind=='q' else funding)(i,x)
+                        row.update(parsed)
+                        if kind=='f' and i=='kucoin' and not parsed['next']:
+                            remaining=number(x.get('nextFundingRateTime'))
+                            if remaining and 0<remaining<=86400000:
+                                row['estimatedTime']=True
+                                row['next']=parsed['next']=round((ts+remaining)/60000)*60000
+                        if kind=='f' and parsed['next'] and parsed['next']<=live.now():
+                            self.get(url,5000)
+                            row['rate']=None
+                            err='Обновление периода'
+                        elif parsed['price' if kind=='q' else 'rate'] is None:err='Нет данных'
+                    except (KeyError,IndexError,TypeError,ValueError,StopIteration,AttributeError):err='Нет контракта или данных'
+                row[kind+'Error']=err
+        return out
+markets=MarketCache()
+
 class Viewer(BaseHTTPRequestHandler):
     def log_message(self,*a):pass
     def local_action(self):
@@ -155,9 +355,10 @@ class Viewer(BaseHTTPRequestHandler):
             try:data=tiles.snapshot(self.path)
             except ValueError:return self.send_error(400)
             code,status,mime=200,'ok','application/json'
-        elif self.path.startswith(('/catalog/','/depth/','/live/','/quotes/','/channels/','/radar/','/history/')) and self.headers.get('X-Scanner')=='1':
+        elif self.path.startswith(('/markets/','/catalog/','/depth/','/live/','/quotes/','/channels/','/radar/','/history/')) and self.headers.get('X-Scanner')=='1':
             try:
-                if self.path.startswith('/catalog/'):result=live.catalog.read(self.path)
+                if self.path.startswith('/markets/'):result=markets.read(self.path)
+                elif self.path.startswith('/catalog/'):result=live.catalog.read(self.path)
                 elif self.path.startswith('/radar/'):result=live.radar(self.path)
                 elif self.path.startswith('/history/'):result=live.read_history(self.path)
                 elif self.path.startswith('/channels/'):result=live.channels(self.path)
