@@ -322,6 +322,106 @@ class MarketCache:
         return out
 markets=MarketCache()
 
+# Whole-market reads: one fixed endpoint per venue, regardless of symbol count.
+RATES={
+ 'binance':'https://fapi.binance.com/fapi/v1/premiumIndex',
+ 'bybit':TILE_URLS['bybit'],
+ 'gate':'https://api.gateio.ws/api/v4/futures/usdt/contracts',
+ 'htx':'https://api.hbdm.com/linear-swap-api/v1/swap_batch_funding_rate',
+ 'bitunix':'https://fapi.bitunix.com/api/v1/futures/market/funding_rate/batch',
+ 'blofin':'https://openapi.blofin.com/api/v1/market/funding-rate',
+ 'bitget':'https://api.bitget.com/api/v2/mix/market/current-fund-rate?productType=USDT-FUTURES',
+ 'bingx':'https://open-api.bingx.com/openApi/swap/v2/quote/premiumIndex',
+ 'mexc':'https://contract.mexc.com/api/v1/contract/funding_rate',
+ 'ourbit':'https://contract.ourbit.com/api/v1/contract/funding_rate',
+ **{i:URLS[i] for i in ('lbank','kucoin','bitfinex','phemex')}}
+VOLUMES={**{i:TILE_URLS[i] for i in ('okx','gate','bybit','htx','bitget','bitunix','kucoin','mexc','phemex')},
+ 'bingx':'https://open-api.bingx.com/openApi/swap/v2/quote/ticker',
+ 'binance':'https://fapi.binance.com/fapi/v1/ticker/24hr',
+ 'lbank':URLS['lbank'],**{i:URLS[i+'q'] for i in ('blofin','bitfinex','ourbit','xt')}}
+TOPS={'binance':('bidPrice','askPrice'),'bybit':('bid1Price','ask1Price'),'gate':('highest_bid','lowest_ask'),
+      'okx':('bidPx','askPx'),'htx':('bid','ask'),'bitget':('bidPr','askPr'),'bingx':('bidPrice','askPrice'),
+      'mexc':('bid1','ask1'),'blofin':('bidPrice','askPrice'),'phemex':('bidRp','askRp')}
+def bulk_rows(i,data):
+    if isinstance(data,list):return data
+    if i=='bybit':return data['result']['list']
+    if i=='htx' and 'ticks' in data:return data['ticks']
+    return data.get('data') or data.get('result') or []
+
+def bulk_symbol(i,x):
+    if i=='bitfinex':
+        if not x[0].startswith('t') or not x[0].endswith('F0:USTF0'):return
+        s=x[0][1:-8]+'USDT'
+    elif i=='kucoin':
+        s=x['symbol']
+        if not s.endswith('USDTM'):return
+        s='BTCUSDT' if s=='XBTUSDTM' else s[:-1]
+    elif i=='okx':
+        if not x['instId'].endswith('-USDT-SWAP'):return
+        s=x['instId'][:-10]+'USDT'
+    else:
+        key={'gate':'name' if 'name' in x else 'contract','htx':'contract_code','blofin':'instId','xt':'s'}.get(i,'symbol')
+        v=x[key].upper()
+        if x.get('in_delisting') or x.get('business_type','swap')!='swap':return
+        s=v[:-5]+'USDT' if v.endswith(('_USDT','-USDT')) else v
+    if re.fullmatch('[A-Z0-9]{1,28}USDT',s):return s
+
+def collect_bulk(i,kind,data,ts):
+    result={}
+    for x in bulk_rows(i,data):
+        try:
+            s=bulk_symbol(i,x)
+            if not s:continue
+            if kind=='rates':
+                f=funding(i,x)
+                if f['rate'] is None:continue
+                if i=='kucoin' and not f['next']:
+                    ms=number(x.get('nextFundingRateTime'))
+                    if ms and 0<ms<=86400000:f['next']=round((ts+ms)/60000)*60000
+                if f['next'] and f['next']<=live.now():continue
+                result[s]=[f['rate'],f['next'],f['hours']]
+            elif kind=='turn':
+                q=ticker(i,x)
+                if q['turnover'] is not None:result[s]=[q['turnover'],q['approx']]
+            else:
+                def price(key):
+                    v=x[key]
+                    return number(v[0] if isinstance(v,list) else v)
+                bid,ask=map(price,TOPS[i])
+                stamp=number(x.get('ts') or x.get('cur_time') or x.get('time') or x.get('closeTime'))
+                if stamp and stamp>1e12 and stamp<ts-12000:continue
+                if bid and ask and 0<bid<ask:result[s]=[bid,ask]
+        except (KeyError,IndexError,ValueError,TypeError,AttributeError,ArithmeticError):continue
+    return result
+
+overview=MarketCache()
+def universe(path,cache=overview):
+    _,_,kind,venues=path.split('/')
+    ids=venues.split(',')
+    if kind not in ('rates','tops','turn') or not 1<=len(ids)<=21 or not set(ids)<=set(PRIORITY):raise ValueError('Параметры обзора')
+    out={}
+    for i in set(ids):
+        if kind=='tops' and i not in TOPS:continue
+        url=(RATES if kind=='rates' else VOLUMES).get(i)
+        if kind=='tops' and i=='binance':url='https://fapi.binance.com/fapi/v1/ticker/bookTicker'
+        if not url:continue
+        data=None
+        if cache is overview and url==TILE_URLS.get(i):
+            with tiles.lock:
+                row=tiles.rows.get(i,{})
+                raw,ts=row.get('raw'),row.get('stamp',0)
+            if raw and 0<=live.now()-ts<7000:
+                data=json.loads(raw)
+                error=''
+        if data is None:data,ts,error=cache.get(url,4000 if kind=='tops' else 30000)
+        if not data or live.now()-ts>(12000 if kind=='tops' else 75000):
+            out[i]=[ts,{},error or 'Устарело']
+            continue
+        try:rows=collect_bulk(i,kind,data,ts)
+        except (KeyError,ValueError,TypeError,AttributeError):rows={}
+        out[i]=[ts,rows,error or ('' if rows else 'Нет данных')]
+    return out
+
 class Viewer(BaseHTTPRequestHandler):
     def log_message(self,*a):pass
     def local_action(self):
@@ -355,15 +455,16 @@ class Viewer(BaseHTTPRequestHandler):
             try:data=tiles.snapshot(self.path)
             except ValueError:return self.send_error(400)
             code,status,mime=200,'ok','application/json'
-        elif self.path.startswith(('/markets/','/catalog/','/depth/','/live/','/quotes/','/channels/','/radar/','/history/')) and self.headers.get('X-Scanner')=='1':
+        elif self.path.startswith(('/universe/','/markets/','/catalog/','/depth/','/live/','/quotes/','/channels/','/radar/','/history/')) and self.headers.get('X-Scanner')=='1':
             try:
-                if self.path.startswith('/markets/'):result=markets.read(self.path)
+                if self.path.startswith('/universe/'):result=universe(self.path)
+                elif self.path.startswith('/markets/'):result=markets.read(self.path)
                 elif self.path.startswith('/catalog/'):result=live.catalog.read(self.path)
-                elif self.path.startswith('/radar/'):result=live.radar(self.path)
+                elif self.path.startswith('/radar/'):result=live.radar(self.path,backup=True)
                 elif self.path.startswith('/history/'):result=live.read_history(self.path)
                 elif self.path.startswith('/channels/'):result=live.channels(self.path)
                 elif self.path.startswith('/quotes/'):result=live.quote_snapshot(self.path)
-                elif self.path.startswith('/live/'):result=live.handle(self.path)
+                elif self.path.startswith('/live/'):result=live.handle(self.path,backup=self.headers.get('X-Book-Reserve')=='1')
                 else:result=depth.handle(self.path,lambda:req.build_opener(Fixed))
                 if self.path.startswith(('/depth/','/live/')):live.record_selected(self.path,result)
             except (OSError,live.sqlite3.Error):

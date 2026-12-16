@@ -350,3 +350,37 @@ class FundingMarkets(unittest.TestCase):
             for symbol in ('BTCUSDT','ETHUSDT'):
                 self.cache.read('/markets/'+symbol+'/lbank/full')
             self.assertEqual(submit.call_count,1)
+
+class Overview132(unittest.TestCase):
+    def test_asset_keys(self):
+        import server
+        for i,x in [('okx',dict(instId='BTC-USDT-SWAP')),('kucoin',dict(symbol='XBTUSDTM')),('bitfinex',['tBTCF0:USTF0']),('gate',dict(name='BTC_USDT')),('htx',dict(contract_code='BTC-USDT'))]:
+            self.assertEqual(server.bulk_symbol(i,x),'BTCUSDT')
+        for v in ['BTCUSDC','BTCUSDT_260126','<BTC>USDT']:
+            self.assertIsNone(server.bulk_symbol('binance',dict(symbol=v)))
+
+    def test_funding_catalog(self):
+        import server
+        t=live.now()
+        data=[dict(symbol=s,lastFundingRate='0',nextFundingTime=t+d) for s,d in [('BTCUSDT',15000),('ETHUSDT',15000),('SOLUSDT',-1)]]
+        self.assertEqual(server.collect_bulk('binance','rates',data,t),{'BTCUSDT':[0,t+15000,None],'ETHUSDT':[0,t+15000,None]})
+
+    def test_spread_sources(self):
+        import server
+        t=live.now()
+        data=[dict(symbol=s,bidPrice=bid,askPrice=2,time=ts) for s,bid,ts in [('BTCUSDT',1,t),('ETHUSDT',2,t),('SOLUSDT',1,t-14000)]]
+        self.assertEqual(server.collect_bulk('binance','tops',data,t),{'BTCUSDT':[1,2]})
+        for path in ['/universe/tops/invalid','/universe/bad/okx']:
+            with self.assertRaises(ValueError):server.universe(path)
+
+    def test_reserve_priority(self):
+        r=live.BookReserve()
+        t=live.now()
+        x=('REST',dict(ts=t),None)
+        r.data['BTCUSDT','okx']=(float('inf'),x)
+        def merged(book):return r.merge('BTCUSDT',{'okx':('WS',book,None)})['okx'][0]
+        self.assertEqual(merged(dict(ts=t)),'WS')
+        self.assertEqual(merged(None),'REST')
+        self.assertEqual(merged(dict(ts=t-8000)),'REST')
+        x[1]['ts']=t-8000
+        self.assertNotEqual(merged(None),'REST')

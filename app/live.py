@@ -164,7 +164,7 @@ class Hub:
                 await asyncio.sleep(wait+random.random())
 hub=Hub()
 
-def handle(path):
+def handle(path,backup=False):
     _,_,s,a,b,mode,size,fa,fb,venues=path.split('/')
     ids=set(venues.split(','))
     need(re.fullmatch('[A-Z0-9]{1,28}USDT',s) and a!=b and {a,b}<=ids<=IDS.keys(),'Проверь биржи и тикер')
@@ -173,6 +173,7 @@ def handle(path):
     need(size>0 and 0<=fa<=5 and 0<=fb<=5,'Проверь объём и комиссии')
     import ccxt.pro
     rows=hub.read(s,ids)
+    if backup:rows=reserve.merge(s,rows)
     t=now()
     out={'symbol':s,'feeds':{},'time':t}
     fresh={}
@@ -469,7 +470,7 @@ def record_selected(path,result):
     try:archive.record([(k,min(x['ts'],y['ts']),result['calc'])],now())
     except (OSError,sqlite3.Error):result['historyError']=True
 
-def radar(path):
+def radar(path,backup=False):
     _,_,symbols,mode,amount,goal,venues=path.split('/')
     symbols=list(dict.fromkeys(symbols.split(',')))
     fees=dict(item.split(':') for item in venues.split(','))
@@ -480,6 +481,7 @@ def radar(path):
     need(all(re.fullmatch(r'[0-9]{1,2}(?:\.[0-9]{1,8})?',v) and 0<=dec(v)<=5 for v in fees.values()),'Проверь комиссии')
     fees={i:dec(v) for i,v in fees.items()}
     snap={s:hub.read(s,fees) for s in symbols}
+    if backup:snap={s:reserve.merge(s,rows) for s,rows in snap.items()}
     t=now()
     out=dict(time=t,rows=[],feeds=[],excluded={})
     records=[]
@@ -604,3 +606,55 @@ class Catalog:
                 pairs.append(dict(a=i,b=j,ok=ok,reason=msg,ts=min(a['ts'],b['ts'])))
         return dict(time=t,feeds=feeds,pairs=pairs)
 catalog=Catalog()
+
+# Nonblocking public REST reserve shared by radar and individual book views.
+class BookReserve:
+    def __init__(self):
+        from concurrent.futures import ThreadPoolExecutor
+        self.lock=threading.Lock()
+        self.pool=ThreadPoolExecutor(7,thread_name_prefix='reserve')
+        self.data={}
+        self.pending=set()
+        self.bitunix=Catalog()
+    def fetch(self,key):
+        import depth,urllib.request
+        s,i=key
+        delay=1.6
+        try:
+            if i=='bitunix':
+                result=self.bitunix.book(i,s)
+                if isinstance(result,str):raise ValueError(result)
+                x,lot=result
+            else:
+                class Fixed(urllib.request.HTTPRedirectHandler):
+                    def redirect_request(self,*args):return None
+                op=urllib.request.build_opener(Fixed)
+                lot=depth.fetch_info(op,i,s)
+                x=depth.parse(i,s,depth.download(op,depth.URLs[i].replace('BTC',s[:-4])),lot)
+                x.update(quote='USDT',localTime=False)
+            need(-1000<=now()-x['ts']<=5000,'Устаревший REST')
+            value=('REST',x,lot)
+        except Exception as e:
+            msg=reason(e)
+            delay=90 if msg in ('HTTP 403','HTTP 429','HTTP 451') else 6
+            value=(msg,None,None)
+        with self.lock:
+            self.pending.discard(key)
+            if len(self.data)>=80 and key not in self.data:self.data.pop(next(iter(self.data)))
+            self.data[key]=(time.monotonic()+delay,value)
+    def merge(self,s,rows):
+        result=rows.copy()
+        with self.lock:
+            for i,(status,book,lot) in rows.items():
+                if i not in ('binance','bybit','okx','gate','bitget','bingx','bitunix'):continue
+                if book and -1000<=now()-book['ts']<=5000:continue
+                key=s,i
+                until,cached=self.data.get(key,(0,None))
+                if cached and cached[1] and -1000<=now()-cached[1]['ts']<=5000:result[i]=cached
+                elif cached and not cached[1]:result[i]=(status+' · REST '+cached[0],None,None)
+                if time.monotonic()>=until and key not in self.pending and len(self.pending)<21:
+                    self.pending.add(key)
+                    self.pool.submit(self.fetch,key)
+        return result
+
+reserve=BookReserve()
