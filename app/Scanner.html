@@ -639,7 +639,69 @@ body,.watch-btn,.ex-btn{transition:none}.watch-slot.empty .watch-btn{background:
 #workControls[hidden],#board[hidden],#fundPanel[hidden]{display:none!important}
 @media(max-width:1210px){.fundCols{grid-template-columns:1fr}.fundCols section{max-height:52vh}}
 </style>
-<nav id="marketTabs" aria-label="Рынки"><button class="uiBtn" id="spreadTab" aria-pressed="true">Спреды</button><button class="uiBtn" id="fundTab" aria-pressed="false">Арбитраж фандинга</button></nav>
+<nav id="marketTabs" aria-label="Рынки"><button class="uiBtn" id="spreadTab" aria-pressed="true">Спреды</button><button class="uiBtn" id="fundTab" aria-pressed="false">Арбитраж фандинга</button><button id="viewMode" class="uiBtn">Простой режим</button></nav><style>
+body:not(.simple) #quick,body:not(.simple) #quickResults,body.simple :is(#jump,.desk,#workControls,#board,.proxy-toggle,#showFilters,#custom,#catalog,.fundBar label,.fundCols section:nth-child(2)),body.simple.inFund .spreadOnly,body.simple:not(.inFund) .fundOnly,body.simple.inFund #quickResults{display:none!important}
+body.simple.inFund.ratesOpen #fundPanel .fundCols section:nth-child(2){display:block!important}
+body.simple:not(.ratesOpen) .fundCols{grid-template-columns:1fr}
+#viewMode{margin-left:auto}
+#quick,#quickResults{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:12px}
+#quickGrid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:12px}
+body.inFund #quickGrid{grid-template-columns:repeat(5,minmax(0,1fr))}
+#quick label,#quick .field{display:flex;flex-direction:column;gap:6px;min-width:0;color:var(--muted);font:500 13px system-ui}
+#quick :is(input,select,button){border:1px solid var(--line);background:var(--card-2);color:var(--text);border-radius:9px;font:600 14px system-ui;min-width:0;width:100%;height:40px;padding:0 9px;text-align:left}
+#quick button{cursor:pointer;color:var(--accent)}
+#quick .pick:after{display:none}#quick button strong:after{content:'⌄';float:right}
+#quick #assetBtn span{display:none}
+#quick .range{display:flex;gap:5px;align-items:center}
+#quick :is(input,select,button):focus-visible{outline:2px solid var(--accent)}
+#quickFooter,#quickHead{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+#quickFooter{margin-top:14px;color:var(--muted);font:13px system-ui}
+#quick #quickFooter button{width:auto;height:auto;background:none;border:0;padding:0;font:600 13px system-ui}
+#quickInfo,#quickHead b{margin-right:auto}
+#quick p,#quickResults p,#quickResults small{color:var(--muted);font:13px/1.6 system-ui}
+#quickHead{margin-bottom:12px}
+#quickHead b{font-size:17px}
+#quickScroll{overflow:auto}
+#quickTable{width:100%;border-collapse:collapse;white-space:nowrap;font:14px system-ui;font-variant-numeric:tabular-nums}
+#quickTable :is(th,td){text-align:right;padding:12px;border-bottom:1px solid var(--line)}
+#quickTable th{font-size:12px;font-weight:500;color:var(--muted);background:var(--card-2)}
+#quickTable :is(th,td):first-child{text-align:left}
+#quickTable tr:hover{background:var(--card-2)}
+#quickEmpty{text-align:center;padding:24px 8px}
+#quickExtra{display:flex;flex-wrap:wrap;gap:10px;margin-top:12px}
+#quickExtra label{flex:1;min-width:116px}
+#quickExtra[hidden],#ratesToggle[hidden],body:not(.simple) #ratesToggle{display:none!important}
+@media(max-width:1250px){#quick #quickGrid{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media(max-width:740px){#quick #quickGrid{grid-template-columns:repeat(2,minmax(0,1fr))}#quick,#quickResults{padding:10px}#quick #quickGrid>div:last-child{grid-column:span 2}#viewMode{margin-left:0}}
+</style>
+<style>
+#qBook{width:min(920px,95vw);container-type:inline-size}
+#qBook .card-head,#qBook .obTools,#qBook #histBar,#qBook .obLegend,#qBook #obGraph,#qBook .obHelp{display:none!important}
+#qBook .card{border:none;box-shadow:none}
+#qBook .card-body{padding:10px 0}
+</style>
+<dialog class="panel" id="qBook"><header><b id="qBookTitle"></b><form method="dialog"><button class="uiBtn">Закрыть</button></form></header></dialog>
+<section id="quick" aria-label="Основные фильтры">
+<div id="quickGrid">
+<div class="field" id="qAsset">Актив</div>
+<div class="field" id="qVenues">Площадки</div>
+<label id="qSize">На сторону, USDT</label>
+<label id="qTurn">Мин. оборот 24 ч, USDT</label>
+<div class="field spreadOnly">Жизнь связки, с<div class="range" id="qAge"></div></div>
+<label class="spreadOnly">Ликвидность<select id="qLevel"><option value="20/0">Базовая</option><option value="10/1">Обычная</option><option value="5/2">Строгая</option><option value="manual">Своя</option></select></label>
+<div class="field spreadOnly">Фандинг<select id="qFunding" aria-label="Фандинг при входе"><option value="any">Любой</option><option value="positive">Получаю</option><option value="safe">Не плачу</option><option value="known">Ставки известны</option></select></div>
+<label class="fundOnly" id="qMode">Различия фандинга</label>
+</div>
+<div id="quickFooter"><span id="quickInfo"></span><button class="spreadOnly" id="qMore" aria-expanded="false">Пороги и глубина</button><button id="qHelp" aria-expanded="false">Как работает VWAP?</button><button id="ratesToggle" class="fundOnly">Ставки по биржам</button></div>
+<div class="spreadOnly" id="quickExtra" hidden></div>
+<p id="qExplain" hidden>VWAP — средняя цена исполнения всей позиции по уровням стакана. Если 2 монеты стоят по 100, а ещё 3 по 101, средняя цена покупки 5 монет составит 100,60. Скринер проверяет вход и выход на обеих биржах. После округления до шага лота должно оставаться минимум 95% объёма. Обычная проверка требует запас глубины ×1,5 в пределах 0,10% от лучшей цены. Для времени и оборота 0 отключает границу. Фандинг считается на ближайшую выплату. «Не плачу» допускает нулевой итог, «Получаю» требует положительного. Без данных эти два фильтра исключают связку.</p>
+</section>
+<section id="quickResults">
+<div id="quickHead"><b id="qTitle">Связки</b><button id="qStatus" aria-expanded="false" class="uiBtn" title="Статус по биржам"></button><button class="uiBtn" id="qPause">Пауза</button></div>
+<p id="qFeeds" hidden></p><div id="quickScroll"><table id="quickTable"><thead><tr><th>Лонг → Шорт</th><th>Вход VWAP</th><th>Возраст</th><th>Фандинг</th><th>При цели, USDT</th><th>Стаканы</th></tr></thead><tbody id="quickRows"></tbody></table></div>
+<p id="quickEmpty" role="status"></p><small id="qFoot"></small>
+</section>
+
 <section id="fundPanel" hidden>
 <div class="fundBar"><h3 id="fundTitle">Фандинг</h3>
 <label>Сравнить <select id="fundMode"><option value="all">Все различия</option><option value="rate">Разные ставки</option><option value="time">Разное время или период</option><option value="both">Ставка и время</option></select></label>
@@ -793,7 +855,7 @@ body,.watch-btn,.ex-btn{transition:none}.watch-slot.empty .watch-btn{background:
  </div>
 </div>
 <div class="card" data-card="radar">
- <div class="card-head" data-collapse="radar"><h3 class="card-title"><span class="sectionNo"></span> Поиск по стаканам <span class="card-sub">Фьючерсы · VWAP${ageText(o)}</span></h3><button class="collapse-btn">▼</button></div>
+ <div class="card-head" data-collapse="radar"><h3 class="card-title"><span class="sectionNo"></span> Поиск по стаканам <span class="card-sub">Фьючерсы · VWAP</span></h3><button class="collapse-btn">▼</button></div>
  <div class="card-body">
   <div class="obTools" id="rdTools">
    <label>До 3 тикеров<input id="rdAssets" title="Список для VWAP. Выбор актива сверху возвращает поиск к одной монете." maxlength="80" placeholder="Текущая монета" autocomplete="off"></label>
@@ -971,6 +1033,7 @@ const log = (...a) => console.log("[scanner]", ...a);
 /* ============================================================
    CORS-ПРОКСИ
    ============================================================ */
+let simple=false
 const local=location.hostname==='127.0.0.1'&&location.protocol==='http:'
 async function fetchT(url,opts={},ms=15500){
  const ctrl=new AbortController(),timer=setTimeout(()=>ctrl.abort(),ms)
@@ -1709,6 +1772,8 @@ try{for(const id of JSON.parse(localStorage.getItem('favoriteCex')||'[]'))if(EX_
 const setText=(n,s)=>{if(n.textContent!==s)n.textContent=s}
 function toast(msg){$('toast').hidden=false;$('toast').textContent=msg;clearTimeout(lastToast);lastToast=setTimeout(()=>$('toast').hidden=true,2400)}
 function reveal(key){
+ if(simple&&key==='depth')return quickBook()
+ if(simple)viewQuick(false,false)
  if(!$('fundPanel').hidden)showFunding(false)
  if(ui.hidden.includes(key)){ui.hidden=ui.hidden.filter(x=>x!==key);arrange();styleUI()}
  collapsedCards.delete(key);applyCollapse();persistCollapse();cards[key].scrollIntoView({block:'start'})
@@ -2515,12 +2580,14 @@ function display(){
  const full=active.map(id=>id+':'+(links[id].data&&now-links[id].since<12000?links[id].since:0)).join('|')+':'+asset+':'+(settings.onlyAB?pairKey():'all')
  const quote=active.map(id=>prices[id]?.[asset]).join(',')
  const current=[pairKey(),prices[state.a]?.[asset],prices[state.b]?.[asset],state.fundingA,state.fundingB,state.intervalA,state.intervalB,settings.deposit,settings.leverage,settings.fee,settings.holdHours].join('|')
+ if(!simple){
  if(lastActive!==current){lastActive=current;render(prices)}
  if(full!==lastFull||quote!==lastQuote){
   scanAllAssets(prices,full===lastFull);lastFull=full;lastQuote=quote
   renderArb();updateWatchlistMetrics()
  }
  renderTiles(prices)
+ }
  recordPoint(now);
  if(lastPaintPair!==pairKey()||now-lastPaint>=900){
  const rect=el.chartWrap.getBoundingClientRect()
@@ -2875,6 +2942,7 @@ function obSync(force=false){
  obVenues.forEach((v,i)=>obFees.set(v,fields[i].value))
  venues.forEach((v,i)=>{if(v!==obVenues[i])fields[i].value=obFees.get(v)??'0.06'})
  obVenues=venues
+ if(simple&&!$('qBook').open)return
  const ids=[state.a,state.b],s=state.asset,mode=$('obMode').value,params=['obSize','obA','obB'].map(k=>$(k).value)
  const source=$('obSource').value,ws=source!=='rest'
  const path=[s,...ids,mode,...params].join('/')+(ws?'/'+(source==='all'?[...obWS]:ids).join(','):''),off=source!=='all'&&ids.some(id=>!enabledExchanges.has(id))
@@ -2945,7 +3013,7 @@ function historyPoll(){
   $('histStats').textContent=histHours?'Загрузка…':'История хранится на этом компьютере'
   obPlot()
  }
- if(!histHours||histRequest||Date.now()<histNext||document.hidden||cards.depth.hidden||collapsedCards.has('depth'))return
+ if(simple||!histHours||histRequest||Date.now()<histNext||document.hidden||cards.depth.hidden||collapsedCards.has('depth'))return
  if(!size||!obWS.has(a)||!obWS.has(b)){$('histStats').textContent='Выбери объём и две площадки';return}
  const req=histRequest=new AbortController(),timeout=setTimeout(()=>req.abort(),6000)
  fetch('/history/'+path,{headers:{'X-Scanner':'1'},cache:'no-store',signal:req.signal}).then(r=>r.json()).then(d=>{
@@ -3011,9 +3079,11 @@ function volumeOK(s,a,b){
 }
 function future(x){return recent(x.fTs)&&Number.isFinite(x.rate)&&x.next>Date.now()&&x.next<=Date.now()+86400000}
 function showFunding(on){
+ document.body.classList.toggle('inFund',on)
  $('board').hidden=$('workControls').hidden=on;$('fundPanel').hidden=!on
  $('fundTab').setAttribute('aria-pressed',String(on));$('spreadTab').setAttribute('aria-pressed',String(!on))
- if(on){fundDraw();marketPoll()}
+ if(on){fundDraw();marketPoll()}else {if(simple)trackSignals();quickDraw()}
+ quickSettings()
 }
 $('fundTab').onclick=()=>showFunding(true)
 $('spreadTab').onclick=()=>showFunding(false)
@@ -3038,10 +3108,10 @@ function fundDraw(){
  if($('fundPanel').hidden)return
  const s=state.asset,deal=+$('rdBudget').value
  $('fundTitle').textContent='Фандинг · '+s
- const rows=PRIORITY.map(id=>({...market(s,id),id}))
+ const rows=fundVenues().map(id=>({...market(s,id),id}))
  const ready=rows.filter(x=>x.quote==='USDT'&&future(x)&&volumeOK(s,x.id,x.id))
  const pairs=validBudget()?comparisons(ready,$('fundMode').value):[]
- $('fundInfo').textContent=!local?'Запусти локальный сервер ScannerPro':!validBudget()?'Задай положительный объём сделки':ready.length+' из 21 для сравнения · Связки ('+pairs.length+') · ближайшая выплата, USDT'
+ $('fundInfo').textContent=!local?'Запусти локальный сервер ScannerPro':!validBudget()?'Задай положительный объём сделки':ready.length+' из '+rows.length+' для сравнения · Связки ('+pairs.length+') · ближайшая выплата, USDT'
  const body=$('fundPairs')
  const html=pairs.map(({short:a,long:b,at,diff,why})=>'<tr><td><b style="color:var(--long)">'+EX_NAMES[b.id]+'</b> '+percentRate(b.rate)+'<small style="color:var(--short)">'+EX_NAMES[a.id]+' '+percentRate(a.rate)+'</small></td><td>'+why+'</td><td>'+timeOf(at)+'<small>'+(a.next===b.next?'Обе биржи':EX_NAMES[a.next===at?a.id:b.id])+'</small></td><td><b>'+percentRate(diff)+'</b><small>'+(validBudget()?rdMoney(diff*deal)+' USDT':'—')+'</small></td><td>'+(obWS.has(a.id)&&obWS.has(b.id)?'<button class="uiBtn" data-check="'+s+'/'+a.id+'/'+b.id+'">VWAP</button>':'Нет стакана')+'</td></tr>').join('')||'<tr><td colspan="5">Нет совпадений. Проверь ставки, сроки и оборот.</td></tr>'
  if(body.lastHTML!==html){body.innerHTML=html;body.lastHTML=html}
@@ -3100,13 +3170,18 @@ function marketPoll(){
  if(document.hidden||!local)return
  const s=state.asset
  requestMarkets(s,grouped().filter(i=>EXTRA_MARKETS.has(i)),'tiles')
- if(!$('fundPanel').hidden)requestMarkets(s,PRIORITY,'full')
+ if(!$('fundPanel').hidden)requestMarkets(s,fundVenues(),'full')
+ else if(simple&&!rdPaused){
+  const wanted=new Set([state.a,state.b])
+  for(const row of rdData?.rows||[])if(+row.net>0&&passes(row)){wanted.add(row.a);wanted.add(row.b)}
+  requestMarkets(s,quickVenues().filter(i=>PRIORITY.includes(i)&&($('qFunding').value!=='any'||wanted.has(i))),'rate')
+ }
  else requestMarkets(s,[...new Set([state.a,state.b])].filter(i=>PRIORITY.includes(i)&&enabledExchanges.has(i)),'rate')
  if(+$('minTurn').value>0&&!rdPaused){
-  const syms=($('rdAssets').value.trim().toUpperCase()||s).split(/[\s,;]+/).filter(Boolean)
+  const syms=((simple?'':$('rdAssets').value).trim().toUpperCase()||s).split(/[\s,;]+/).filter(Boolean)
   for(let sym of syms.slice(0,3)){
    if(!sym.endsWith('USDT'))sym+='USDT'
-   if(sym!==s||$('fundPanel').hidden)requestMarkets(sym,[...rdChosen].filter(i=>PRIORITY.includes(i)),'volume')
+   if(sym!==s||$('fundPanel').hidden)requestMarkets(sym,(simple?quickVenues():[...rdChosen]).filter(i=>PRIORITY.includes(i)),'volume')
   }
  }
 }
@@ -3117,7 +3192,7 @@ function trackSignals(){
   const k=rdId(o)
   o.age=null
   if(document.hidden||!rdFresh(o)||!passes(o)||+o.net<=0||+o.net<settings.minNetProfit||+o.entry<settings.minSpread||+o.entry>settings.maxSpread||
-     (settings.onlyAB&&![o.a,o.b].every(i=>i===state.a||i===state.b))||!turnOK(o))continue
+     (!simple&&settings.onlyAB&&![o.a,o.b].every(i=>i===state.a||i===state.b))||!turnOK(o)||!quickPass(o))continue
   const last=lifetimes.get(k)
   const start=last&&now>=last.at&&now-last.at<=5000?last.start:now
   lifetimes.set(k,{at:now,start});seen.add(k)
@@ -3151,6 +3226,7 @@ function syncDeal(){
 }
 function verifiedPairs(){
  trackSignals()
+ if(simple)return quickDraw()
  const list=(rdData?.rows||[]).filter(ageOK)
  const sort=settings.sortBy
  list.sort((a,b)=>sort==='asset'?a.s.localeCompare(b.s):sort==='spread'?b.entry-a.entry:b.net-a.net)
@@ -3223,6 +3299,7 @@ function rdDraw(){
  rdDetail()
  if(!d)return
  if(!$('arbRaw').checked)verifiedPairs()
+ if(simple)return
  const timed=+$('ageFrom').value||+$('ageTo').value
  const fresh=d.rows.filter(o=>rdFresh(o)&&turnOK(o)&&(!timed||ageOK(o))),eligible=fresh.filter(passes)
  const rows=$('liqOnly').checked?eligible:fresh,kind=$('rdView').value,sort=$('rdSort').value
@@ -3271,15 +3348,15 @@ function rdDraw(){
  for(const [k,n] of nodes)if(!seen.has(k))n.remove()
 }
 function rdReset(msg){
- lifetimes.clear();rdData=null;rdVisible=[];if(!$('arbRaw').checked)verifiedPairs();$('rdBody').replaceChildren();$('rdState').textContent=msg;$('rdEmpty').hidden=true
+ lifetimes.clear();rdData=null;rdVisible=[];if(!$('arbRaw').checked)verifiedPairs();$('rdBody').replaceChildren();$('rdState').textContent=msg;$('rdEmpty').hidden=true;quickDraw()
  $('rdTime').textContent='';$('rdMore').hidden=true;$('rdDiag').textContent='';$('rdPick').hidden=true
 }
 function rdPoll(){
- const list=($('rdAssets').value.trim().toUpperCase()||state.asset).split(/[\s,;]+/).filter(Boolean)
+ const list=((simple?'':$('rdAssets').value).trim().toUpperCase()||state.asset).split(/[\s,;]+/).filter(Boolean)
  const syms=[...new Set(list.map(s=>s.endsWith('USDT')?s:s+'USDT'))]
- const ids=[...rdChosen],budget=$('rdBudget').value,goal=$('rdGoal').value
+ const ids=simple?quickVenues():[...rdChosen],budget=$('rdBudget').value,goal=$('rdGoal').value
  const path='/radar/'+syms.join(',')+'/usdt/'+budget+'/'+goal+'/'+ids.map(i=>i+':'+rdRate(i)).join(',')
- const idle=rdPaused||document.hidden||cards.radar.hidden||collapsedCards.has('radar')
+ const idle=rdPaused||document.hidden||(!simple&&(cards.radar.hidden||collapsedCards.has('radar')))
  const key=path+'|'+idle
  if(rdKey!==key){
   rdKey=key;rdRequest?.abort();rdRequest=null;rdNext=Date.now()+420
@@ -3316,7 +3393,7 @@ function picker(mode){
  const input=$('pickQuery'),list=$('pickList'),filters=$('pickOptions'),select=$('pickGroup')
  const clean=s=>s.toUpperCase().replace(/[^A-Z0-9]/g,'')
  const prices=snapshot(),ids=grouped()
- $('pickTitle').textContent=asset?'Выбрать актив':multi?'Биржи на плитках':'Выбрать биржу '+mode.toUpperCase()
+ $('pickTitle').textContent=asset?'Выбрать актив':multi?(simple?'Биржи для скринера':'Биржи на плитках'):'Выбрать биржу '+mode.toUpperCase()
  input.value='';input.placeholder=asset?'Тикер, например ETH или ETH/USDT':'Название биржи'
  select.replaceChildren()
  for(const label of asset?['Все категории',...Object.keys(ASSET_CATEGORIES)]:['Все площадки','CEX','DEX','Включённые'])select.add(new Option(label,label))
@@ -3338,11 +3415,12 @@ function picker(mode){
    const current=asset?state.asset===i:multi?draft.has(i):state[mode]===i
    b.classList.toggle('current',current);b.textContent=(current?'✓  ':'')+(asset?i.slice(0,-4)+' / USDT':EX_NAMES[i])
    sub.textContent=asset?(ASSETS.includes(i)?'С ценой '+ids.filter(id=>prices[id]?.[i]>0).length+'/'+ids.length:'Открыть свой тикер'):EXCHANGES[i].type.toUpperCase()+' · '+(prices[i]?.[state.asset]>0?fmtPrice(prices[i][state.asset]):draft.has(i)?'Нет цены':'Выключена')
+   if(simple&&multi)sub.textContent=[obWS.has(i)?'Стаканы':'',PRIORITY.includes(i)?'Фандинг':''].filter(Boolean).join(' · ')||'Только обзор'
    b.append(sub);list.append(b)
    b.onclick=()=>{
     if(multi){if(draft.has(i))draft.delete(i);else draft.add(i);const pos=list.scrollTop;draw();list.scrollTop=pos;return}
     dialog.close()
-    if(asset){$('rdAssets').value='';setAsset(i);rdChange()}
+    if(asset){if(!simple)$('rdAssets').value='';setAsset(i);rdChange()}
     else place(i,mode)
     syncDesk()
    }
@@ -3356,7 +3434,7 @@ function picker(mode){
  $('pickAll').onclick=()=>{EX_IDS.forEach(i=>draft.add(i));draw()}
  $('pickNone').onclick=()=>{draft.clear();draw()}
  $('pickApply').onclick=()=>{
-  enabledExchanges=new Set(draft);persistSettings();renderExchangeToggles();$('vSearch').value='';$('pinsOnly').checked=false;dialog.close();tick();syncDesk()
+  enabledExchanges=new Set(draft);persistSettings();renderExchangeToggles();$('vSearch').value='';$('pinsOnly').checked=false;dialog.close();if(simple){rdPoll();quickSettings();fundDraw();marketPoll()}tick();syncDesk()
  }
  draw();dialog.showModal();input.focus()
 }
@@ -3449,7 +3527,7 @@ function sweepReset(){
 async function sweepPoll(){
  if(!validBudget())return
  if(sweepProfile!==conditions()){sweepReset();sweepDraw()}
- if(!local||sweepPaused||sweepBusy||document.hidden||cards.sweep.hidden||sweepSet.size<2||Date.now()<sweepNext)return
+ if(simple||!local||sweepPaused||sweepBusy||document.hidden||cards.sweep.hidden||sweepSet.size<2||Date.now()<sweepNext)return
  const s=ASSETS[sweepIndex],profile=sweepProfile,ids=[...sweepSet].join(','),ctrl=new AbortController(),timer=setTimeout(()=>ctrl.abort(),33000)
  sweepBusy=true;sweepNext=Date.now()+1300
  try{
@@ -3499,7 +3577,131 @@ for(const i of ['minTurn','ageFrom','ageTo'])$(i).oninput=()=>{
 }
 for(const i of ['liqBand','liqBuffer','setMinSpread','setMaxSpread','setMinProfit','setOnlyAB'])$(i).addEventListener('input',()=>{lifetimes.clear();rdDraw()})
 document.addEventListener('visibilitychange',()=>{if(document.hidden)lifetimes.clear();else marketPoll()})
-syncDeal();limitsChanged();marketPoll();setInterval(marketPoll,2000);setInterval(()=>{if(!document.hidden)fundDraw()},1000)
+function quickBook(){
+ const dlg=$('qBook'),card=cards.depth,marker=document.createComment('depth')
+ const hidden=card.hidden,folded=collapsedCards.has('depth')
+ card.before(marker);card.hidden=false;collapsedCards.delete('depth');card.classList.remove('collapsed')
+ $('qBookTitle').textContent=state.asset+' · Лонг '+EX_NAMES[state.b]+' / Шорт '+EX_NAMES[state.a]+' · '+$('rdBudget').value+' USDT'
+ dlg.append(card)
+ dlg.onclose=()=>{
+  obGen++;obReq?.abort();obReq=null;obKey=''
+  marker.replaceWith(card);card.hidden=hidden
+  if(folded)collapsedCards.add('depth')
+  card.classList.toggle('collapsed',folded)
+ }
+ dlg.showModal()
+}
+const simpleKey='scanner.quick.1'
+
+let quickPrefs={}
+try{quickPrefs=JSON.parse(localStorage.getItem(simpleKey)||'{}')||{}}catch{}
+const quickNodes=new Map()
+function quickField(id,parent,title){
+ const field=$(id),marker=document.createComment(id)
+ field.before(marker)
+ const slot=typeof parent==='string'?$(parent):parent
+ if(title){field.setAttribute('aria-label',title);field.title=title}
+ quickNodes.set(field,{marker,slot})
+}
+for(const [id,slot,title] of [['assetBtn','qAsset'],['venuesBtn','qVenues'],['dealSize','qSize','Объём сделки на одну сторону, USDT'],['minTurn','qTurn','Минимальный оборот за 24 часа на каждой бирже, USDT'],['ageFrom','qAge','От, секунд'],['ageTo','qAge','До, секунд'],['fundMode','qMode','Сравнение фандинга']])quickField(id,slot,title)
+for(const [id,name] of [['liqBand','От лучшей цены'],['liqBuffer','Запас глубины'],['setMinSpread','Мин. вход, %'],['setMaxSpread','Макс. вход, %'],['setMinProfit','Мин. итог, USDT'],['rdGoal','Цель выхода, %']]){
+ const label=document.createElement('label');label.textContent=name;$('quickExtra').append(label);quickField(id,label,name)
+}
+function saveQuick(){
+ try{localStorage.setItem(simpleKey,JSON.stringify({simple,filter:$('qFunding').value,compare:$('fundMode').value}))}catch{}
+}
+function quickVenues(){return grouped().filter(i=>obWS.has(i))}
+function fundVenues(){return PRIORITY.filter(i=>!simple||enabledExchanges.has(i))}
+function quickFunding(o){
+ if(o.unit!=='USDT')return null
+ const a=market(o.s,o.a),b=market(o.s,o.b)
+ if(!future(a)||!future(b)||a.quote!=='USDT'||b.quote!=='USDT')return null
+ return (a.next<=b.next?a.rate:0)-(b.next<=a.next?b.rate:0)
+}
+function quickPass(o){
+ if(!simple)return true
+ if(o.s!==state.asset||o.unit!=='USDT'||!enabledExchanges.has(o.a)||!enabledExchanges.has(o.b))return false
+ const mode=$('qFunding').value
+ if(mode==='any')return true
+ const delta=quickFunding(o)
+ return delta!==null&&(mode==='known'||(mode==='positive'?delta>0:delta>=0))
+}
+function quickToggle(btn,box,on){
+ $(box).hidden=!on;$(btn).setAttribute('aria-expanded',String(on))
+}
+function quickSettings(){
+ if(!simple)return
+ const preset=$('liqBand').value+'/'+$('liqBuffer').value
+ $('qLevel').value=['20/0','10/1','5/2'].includes(preset)?preset:'manual'
+ const n=quickVenues().length
+ $('qPause').textContent=rdPaused?'Продолжить':'Пауза'
+ $('quickInfo').textContent=$('fundPanel').hidden?'Биржи с поддержкой стаканов · '+n+' из '+enabledExchanges.size+' выбранных · Глубина '+$('liqBuffer').selectedOptions[0].text+' в пределах '+$('liqBand').selectedOptions[0].text+' · 0 отключает границу':'Фандинг · '+fundVenues().length+' из '+enabledExchanges.size+' выбранных в списке сравнения'
+ $('qFoot').textContent='Вход от '+settings.minSpread+' до '+settings.maxSpread+'% · Цель выхода '+$('rdGoal').value+'% · Минимум '+settings.minNetProfit+' USDT. Итог при цели учитывает комиссии и VWAP, без фандинга.'
+}
+function quickDraw(){
+ if(!simple||!$('fundPanel').hidden)return
+ quickSettings()
+ const d=rdData,n=quickVenues().length,live=d?.feeds.filter(x=>x.status==='WS').length||0
+ const rows=(d?.rows||[]).filter(o=>rdFresh(o)&&ageOK(o)&&quickPass(o)&&turnOK(o)).sort((a,b)=>b.net-a.net)
+ const min=+$('ageFrom').value,max=+$('ageTo').value
+ $('qTitle').textContent=state.asset.slice(0,-4)+' / USDT · Связки ('+rows.length+')'
+ $('qStatus').textContent=rdPaused?'Поиск приостановлен':'Свежие стаканы '+live+' / '+n
+ if(!$('qFeeds').hidden)$('qFeeds').textContent=d?.feeds.map(x=>EX_NAMES[x.id]+' · '+(x.status==='WS'?'В потоке':x.status)).join('   /   ')||$('rdState').textContent
+ const empty=$('quickEmpty')
+ empty.hidden=rows.length>0
+ const missing=(d?.rows||[]).some(o=>rdFresh(o)&&passes(o)&&o.net>0&&+o.entry>=settings.minSpread&&!turnOK(o))
+ empty.textContent=rdPaused?'Поиск на паузе':!local?'Открой ScannerPro через ярлык':!validBudget()?'Укажи объём сделки больше нуля.':max&&max<min?'Время «от» больше времени «до».':n<2?'Выбери минимум две биржи со стаканами.':!d?$('rdState').textContent:live<2?'Жду свежие стаканы двух бирж. Нажми «Свежие стаканы», чтобы увидеть статус каждой.':d.rows.some(o=>o.age!=null&&o.age<min)?'Жду, пока связка достигнет возраста '+min+' с.':missing?'Нет нужного оборота за 24 ч или биржа ещё не передала данные.':$('qFunding').value!=='any'?'Нет связок по заданным условиям. Проверь ставки и время выплат во вкладке фандинга.':'Нет связок с нужной глубиной, спредом и результатом при цели.'
+ const list=$('quickRows')
+ const html=rows.map(o=>{
+  const delta=quickFunding(o)
+  return '<tr><td><b style="color:var(--long)">'+EX_NAMES[o.b]+'</b> → <b style="color:var(--short)">'+EX_NAMES[o.a]+'</b></td><td>'+obPct(o.entry)+'</td><td>'+ageText(o).slice(3)+'</td><td>'+percentRate(delta)+'</td><td style="color:var(--long)">'+rdMoney(o.net)+'</td><td><button class="uiBtn" data-open="'+rdId(o)+'">Проверить</button></td></tr>'
+ }).join('')
+ if(list.lastHTML!==html){list.innerHTML=html;list.lastHTML=html}
+}
+$('quickRows').onclick=e=>{
+ const id=e.target.closest('[data-open]')?.dataset.open
+ const o=rdData?.rows.find(x=>rdId(x)===id)
+ if(o&&rdFresh(o)&&ageOK(o)&&quickPass(o)&&turnOK(o))rdOpen(o)
+}
+function viewQuick(on,save=true){
+ simple=on
+ document.body.classList.toggle('simple',on)
+ $('viewMode').textContent=on?'Дополнительно':'Простой режим'
+ for(const [field,{marker,slot}] of quickNodes)if(on)slot.append(field);else marker.after(field)
+ if(on){
+  if(!$('skin').hidden)editor(false)
+  $('ageFrom').after($('qDash'))
+  $('arbRaw').checked=false
+  $('obMode').value='usdt';$('obSize').value=$('rdBudget').value
+ }
+ if(save)saveQuick()
+ if(!simple){lastFull='';lastActive='';dirty=true}
+ lastArb='';rdKey='';rdPoll();quickSettings();quickDraw();fundDraw();marketPoll()
+}
+$('qAge').innerHTML='<span id="qDash">—</span>'
+$('viewMode').onclick=()=>viewQuick(!simple)
+$('qMore').onclick=()=>quickToggle('qMore','quickExtra',$('quickExtra').hidden)
+$('qHelp').onclick=()=>quickToggle('qHelp','qExplain',$('qExplain').hidden)
+$('ratesToggle').onclick=()=>{
+ const open=document.body.classList.toggle('ratesOpen')
+ $('ratesToggle').textContent=open?'Скрыть ставки':'Ставки по биржам'
+}
+$('qStatus').onclick=()=>{quickToggle('qStatus','qFeeds',$('qFeeds').hidden);quickDraw()}
+$('qPause').onclick=()=>{$('rdToggle').click();quickDraw()}
+$('qLevel').onchange=()=>{
+ const val=$('qLevel').value
+ if(val==='manual'){quickToggle('qMore','quickExtra',true);$('liqBand').focus();return}
+ const [band,buffer]=val.split('/')
+ $('liqBand').value=band;$('liqBuffer').value=buffer
+ $('liqBand').dispatchEvent(new Event('input'));$('liqBuffer').dispatchEvent(new Event('change'))
+ quickDraw()
+}
+for(const id of ['liqBand','liqBuffer','setMinSpread','setMaxSpread','setMinProfit','rdGoal','ageFrom','ageTo','minTurn','dealSize'])$(id).addEventListener('input',()=>{quickDraw();quickSettings()})
+$('qFunding').onchange=()=>{lifetimes.clear();saveQuick();marketPoll();rdDraw();quickDraw()}
+$('fundMode').addEventListener('change',saveQuick)
+for(const [id,value] of [['qFunding',quickPrefs.filter],['fundMode',quickPrefs.compare]])if([...$(id).options].some(o=>o.value===value))$(id).value=value
+
+syncDeal();limitsChanged();viewQuick(quickPrefs.simple!==false,false);setInterval(marketPoll,2000);setInterval(()=>{if(!document.hidden)fundDraw()},1000)
 rdApply();setInterval(rdPoll,250)
 
 log("Started | assets:",ASSETS.length,"| venues:",EX_IDS.length,"| watch:",watchSlots.filter(Boolean).length);
